@@ -2,9 +2,8 @@
 
 # Certified Kubernetes Administrator (CKA)
 
-Preparation and study material for Certified Kubernetes Administrator exam v1.30.
+Preparation and study material for Certified Kubernetes Administrator exam v1.37.
 
-- [Reasoning](#reasoning)
 - [Aliases](#aliases)
 - [Allowed Kubernetes documentation resources](#allowed-kubernetes-documentation-resources)
 - [CKA Environment](#cka-environment)
@@ -43,10 +42,6 @@ Preparation and study material for Certified Kubernetes Administrator exam v1.30
     - [Troubleshoot cluster component failure](#troubleshoot-cluster-component-failure)
     - [Troubleshoot networking](#troubleshoot-networking)
 - [Bonus Exercise: am I ready for the CKA exam?](#bonus-exercise-am-i-ready-for-the-cka-exam)
-
-## Reasoning
-
-After using Kubernetes in production for over a year now (both on-prem and AWS/EKS), I wanted to see what the CKA exam is all about.
 
 ## Aliases
 
@@ -103,51 +98,48 @@ Unless stated otherwise, all Kubernetes resources should be created in the `cka`
 
 ### Provision underlying infrastructure to deploy a Kubernetes cluster
 
-We have a [six-node](../docs/kubernetes-homelab-diagram.png) (three control planes and three worker nodes) Kubernetes homelab cluster running [Rocky Linux](https://www.lisenet.com/2021/migrating-ha-kubernetes-cluster-from-centos-7-to-rocky-linux-8/) already.
-
-For the sake of this excercise, we will create a new two-node cluster, with one control plane and one worker node, using Ubuntu 20.04 LTS. It makes sense to use a Debian-based distribution here because we have a RHEL-based homelab cluster already.
+We will create a two-node cluster, with one control plane and one worker node, using Ubuntu 26.04 LTS.
 
 Libvirt/KVM nodes:
 
-* srv37-master: 2 vCPUs, 4GB RAM, 16GB disk, 10.11.1.37/24
-* srv38-node: 2 vCPUs, 4GB RAM, 16GB disk, 10.11.1.38/24
+* srv37-control: 2 vCPUs, 4GB RAM, 16GB disk, 10.11.1.37/24
+* srv38-worker: 2 vCPUs, 4GB RAM, 16GB disk, 10.11.1.38/24
 
-Provision a KVM guest for the **control plane** using PXE boot:
+On the `kvm1` server, download the latest Ubuntu server ISO file.
+
+```bash
+curl -o /var/lib/libvirt/images/ubuntu-26.04.1-live-server-amd64.iso \
+  https://releases.ubuntu.com/26.04.1/ubuntu-26.04.1-live-server-amd64.iso
+```
+
+Provision a KVM guest for the **control plane**:
 
 ```bash
 virt-install \
-  --connect qemu+ssh://root@kvm1.hl.test/system \
-  --name srv37-master \
+  --name srv37-control \
   --network bridge=br0,model=virtio,mac=C0:FF:EE:D0:5E:37 \
   --disk path=/var/lib/libvirt/images/srv37.qcow2,size=16 \
-  --pxe \
+  --cdrom /var/lib/libvirt/images/ubuntu-26.04.1-live-server-amd64.iso \
   --ram 4096 \
   --vcpus 2 \
-  --os-type linux \
-  --os-variant ubuntu20.04 \
+  --os-variant ubuntu26.04 \
   --sound none \
   --rng /dev/urandom \
   --virt-type kvm \
   --wait 0
 ```
 
-When asked for an OS, select Ubuntu 20.04 LTS Server option.
-
-![PXE boot menu](../images/homelab-pxe-boot-menu.png)
-
-Provision a KVM guest for the **worker node** using PXE boot:
+Provision a KVM guest for the **worker node**:
 
 ```bash
 virt-install \
-  --connect qemu+ssh://root@kvm1.hl.test/system \
-  --name srv38-node \
+  --name srv38-worker \
   --network bridge=br0,model=virtio,mac=C0:FF:EE:D0:5E:38 \
   --disk path=/var/lib/libvirt/images/srv38.qcow2,size=16 \
-  --pxe \
+  --cdrom /var/lib/libvirt/images/ubuntu-26.04.1-live-server-amd64.iso \
   --ram 4096 \
   --vcpus 2 \
-  --os-type linux \
-  --os-variant ubuntu20.04 \
+  --os-variant ubuntu26.04 \
   --sound none \
   --rng /dev/urandom \
   --virt-type kvm \
@@ -156,7 +148,7 @@ virt-install \
 
 ### Use Kubeadm to install a basic cluster
 
-We will use `kubeadm` to install a Kubernetes v1.29 cluster. We will upgrade the cluster to v1.30 in the next chapter.
+We will use `kubeadm` to install a Kubernetes v1.36 cluster. We will upgrade the cluster to v1.37 in the next chapter.
 
 Docs: https://kubernetes.io/docs/setup/production-environment/container-runtimes/
 
@@ -183,8 +175,8 @@ sudo sysctl --system
 Install `containerd` on all nodes:
 
 ```bash
-sudo apt-get update
-sudo apt-get -y install apt-transport-https ca-certificates curl gnupg lsb-release
+sudo apt update
+sudo apt install -y apt-transport-https ca-certificates curl gnupg lsb-release
 
 curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg
 
@@ -192,8 +184,8 @@ echo \
   "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/ubuntu \
   $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
 
-sudo apt-get update
-sudo apt-get -y install containerd.io
+sudo apt update
+sudo apt install -y containerd.io
 
 sudo mkdir -p /etc/containerd
 containerd config default | sudo tee /etc/containerd/config.toml
@@ -221,16 +213,16 @@ sudo systemctl restart containerd
 
 Docs: https://kubernetes.io/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/
 
-Install `kubeadm`, `kubelet` and `kubectl` (v1.29):
+Install `kubeadm`, `kubelet` and `kubectl` (v1.36):
 
 ```bash
 sudo mkdir -p -m 755 /etc/apt/keyrings
-curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.29/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring-1.29.gpg
+curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.36/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring-1.36.gpg
 
-echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring-1.29.gpg] https://pkgs.k8s.io/core:/stable:/v1.29/deb/ /" | sudo tee /etc/apt/sources.list.d/kubernetes-1.29.list
+echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring-1.36.gpg] https://pkgs.k8s.io/core:/stable:/v1.36/deb/ /" | sudo tee /etc/apt/sources.list.d/kubernetes-1.36.list
 
-sudo apt-get update
-sudo apt-get install -y kubelet kubeadm kubectl
+sudo apt update
+sudo apt install -y kubelet kubeadm kubectl
 sudo apt-mark hold kubelet kubeadm kubectl
 sudo systemctl enable kubelet
 ```
@@ -241,14 +233,11 @@ Initialise the **control plane** node. Set pod network CIDR based on the CNI tha
 
 * Calico - `192.168.0.0/16`
 * Flannel - `10.244.0.0/16`
-* Weave Net - `10.32.0.0/12`
 
-We are going to use Flannel, hence `10.244.0.0/16`.
+We are going to use Calico, hence `192.168.0.0/16`.
 
 ```bash
-sudo kubeadm init \
-  --kubernetes-version "1.29.9" \
-  --pod-network-cidr "10.244.0.0/16"
+sudo kubeadm init --pod-network-cidr "192.168.0.0/16"
 ```
 
 Configure `kubectl` access on the **control plane**:
@@ -265,34 +254,28 @@ Run the output of the init command on the **worker node**:
 sudo kubeadm join 10.11.1.37:6443 --token "ktlb43.llip8nym905afakm" \
 	--discovery-token-ca-cert-hash sha256:b3f1c31e2777bd54b3f7a797659a96072711809ae84e8c9be3fba449c8e32dd4
 ```
--1.29
+
 Install a pod network to the cluster. You can choose one of the following: Calico, Flannel, Weave Net.
 
 * To install Calico, run the following:
 
 ```bash
-kubectl apply -f "https://projectcalico.docs.tigera.io/manifests/calico.yaml"
+kubectl create -f "https://raw.githubusercontent.com/projectcalico/calico/v3.33.1/manifests/calico.yaml"
 ```
 
-* To install Flannel (for Kubernetes v1.17+), run the following:
+* To install Flannel, run the following:
 
 ```bash
 kubectl apply -f "https://raw.githubusercontent.com/flannel-io/flannel/master/Documentation/kube-flannel.yml"
-```
-
-* To install Weave Net, run the following:
-
-```bash
-kubectl apply -f "https://cloud.weave.works/k8s/net?k8s-version=$(kubectl version | base64 | tr -d '\n')"
 ```
 
 Check the cluster to make sure that all nodes are running and ready:
 
 ```bash
 kubectl get nodes
-NAME    STATUS   ROLES           AGE    VERSION
-srv37   Ready    control-plane   14m    v1.29.9
-srv38   Ready    <none>          102s   v1.29.9
+NAME    STATUS   ROLES           AGE     VERSION
+srv37   Ready    control-plane   5m41s   v1.36.8
+srv38   Ready    <none>          5m9s    v1.36.8
 ```
 
 ### How to add new worker nodes to the cluster?
@@ -320,24 +303,21 @@ Docs: https://kubernetes.io/docs/tasks/administer-cluster/configure-upgrade-etcd
 Install etcd client package on the **control plane** using a package manager (this may not always install the version of the package that you want):
 
 ```bash
-sudo apt-get -y install etcd-client
+sudo apt install -y etcd-client
 ```
 
 Alternativelly:
 
 ```bash
-ETCD_VER=v3.5.16
-GITHUB_URL=https://github.com/etcd-io/etcd/releases/download
-DOWNLOAD_URL=${GITHUB_URL}
+ETCD_VER="v3.7.5"
+GITHUB_URL="https://github.com/etcd-io/etcd/releases/download"
 
 mkdir -p /tmp/etcd-download-test
-curl -fsSL ${DOWNLOAD_URL}/${ETCD_VER}/etcd-${ETCD_VER}-linux-amd64.tar.gz -o /tmp/etcd-${ETCD_VER}-linux-amd64.tar.gz
+curl -fsSL ${GITHUB_URL}/${ETCD_VER}/etcd-${ETCD_VER}-linux-amd64.tar.gz -o /tmp/etcd-${ETCD_VER}-linux-amd64.tar.gz
 tar xzvf /tmp/etcd-${ETCD_VER}-linux-amd64.tar.gz -C /tmp/etcd-download-test --strip-components=1
 rm -f /tmp/etcd-${ETCD_VER}-linux-amd64.tar.gz
 
 /tmp/etcd-download-test/etcdctl version
-etcdctl version: 3.5.16
-API version: 3.5
 ```
 
 Find paths of certificates and keys:
@@ -353,7 +333,7 @@ sudo egrep "cert-|key-|trusted-" /etc/kubernetes/manifests/etcd.yaml|grep -ve pe
 Take a snapshot by specifying the endpoint and certificates:
 
 ```bash
-sudo ETCDCTL_API=3 etcdctl \
+sudo etcdctl \
   --endpoints=https://127.0.0.1:2379 \
   --cacert=/etc/kubernetes/pki/etcd/ca.crt \
   --cert=/etc/kubernetes/pki/etcd/server.crt \
@@ -383,6 +363,16 @@ cd /etc/kubernetes/manifests/
 sudo mv ./*yaml ../
 ```
 
+Install `crictl` from the official Kubernetes release:
+
+```bash
+VERSION="v1.37.0"
+ARCH=$(dpkg --print-architecture)
+wget "https://github.com/kubernetes-sigs/cri-tools/releases/download/${VERSION}/crictl-${VERSION}-linux-${ARCH}.tar.gz"
+sudo tar -xzf "crictl-${VERSION}-linux-${ARCH}.tar.gz" -C /usr/local/bin
+rm "crictl-${VERSION}-linux-${ARCH}.tar.gz"
+```
+
 Make sure all control plane pods are `NotReady`:
 
 ```bash
@@ -392,13 +382,9 @@ sudo crictl pods | egrep "kube|etcd"
 Restore the snapshot into a specific directory:
 
 ```bash
-sudo ETCDCTL_API=3 etcdctl \
-  --endpoints=https://127.0.0.1:2379 \
-  --cacert=/etc/kubernetes/pki/etcd/ca.crt \
-  --cert=/etc/kubernetes/pki/etcd/server.crt \
-  --key=/etc/kubernetes/pki/etcd/server.key \
-  --data-dir /var/lib/etcd_backup \
-  snapshot restore "/root/etcd_backup_$(date +%F).db"
+sudo etcdutl \
+  snapshot restore "/root/etcd_backup_$(date +%F).db" \
+  --data-dir /var/lib/etcd_backup
 ```
 
 Tell etcd to use the new directory `/var/lib/etcd_backup`:
@@ -420,33 +406,33 @@ Give it some time (up to several minutes) for etcd to restart.
 
 Docs: https://kubernetes.io/docs/tasks/administer-cluster/kubeadm/kubeadm-upgrade/
 
-We will upgrade previously deployed Kubernetes cluster v1.29 to v1.30.
+We will upgrade previously deployed Kubernetes cluster v1.36 to v1.37.
 
 Set up Kubernetes repository for the new release:
 
 ```bash
 sudo mkdir -p -m 755 /etc/apt/keyrings
-curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.30/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring-1.30.gpg
+curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.37/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring-1.37.gpg
 
-echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring-1.30.gpg] https://pkgs.k8s.io/core:/stable:/v1.30/deb/ /" | sudo tee /etc/apt/sources.list.d/kubernetes-1.30.list
+echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring-1.37.gpg] https://pkgs.k8s.io/core:/stable:/v1.37/deb/ /" | sudo tee /etc/apt/sources.list.d/kubernetes-1.37.list
 ```
 
 Upgrade the **control plane**:
 
 ```bash
 sudo apt-mark unhold kubeadm && \
-sudo apt-get update && \
-sudo apt-get install -y kubeadm=1.30.1-1.1 && \
+sudo apt update && \
+sudo apt install -y kubeadm=1.37.1-1.1 && \
 sudo apt-mark hold kubeadm
 
 kubeadm version
 sudo kubeadm upgrade plan
-sudo kubeadm upgrade apply v1.30.1
+sudo kubeadm upgrade apply v1.37.1
 
 kubectl drain srv37 --ignore-daemonsets
 
 sudo apt-mark unhold kubelet kubectl && \
-sudo apt-get install -y kubelet=1.30.1-1.1 kubectl=1.30.1-1.1 && \
+sudo apt install -y kubelet=1.37.1-1.1 kubectl=1.37.1-1.1 && \
 sudo apt-mark hold kubelet kubectl
 
 sudo systemctl daemon-reload
@@ -458,15 +444,15 @@ Upgrade the **worker node**:
 
 ```bash
 sudo mkdir -p -m 755 /etc/apt/keyrings
-curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.30/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring-1.30.gpg
+curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.37/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring-1.37.gpg
 
-echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring-1.30.gpg] https://pkgs.k8s.io/core:/stable:/v1.30/deb/ /" | sudo tee /etc/apt/sources.list.d/kubernetes-1.30.list
+echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring-1.37.gpg] https://pkgs.k8s.io/core:/stable:/v1.37/deb/ /" | sudo tee /etc/apt/sources.list.d/kubernetes-1.37.list
 ```
 
 ```bash
 sudo apt-mark unhold kubeadm && \
-sudo apt-get update && \
-sudo apt-get install -y kubeadm=1.30.1-1.1 && \
+sudo apt update && \
+sudo apt install -y kubeadm=1.37.1-1.1 && \
 sudo apt-mark hold kubeadm
 
 sudo kubeadm upgrade node
@@ -474,7 +460,7 @@ sudo kubeadm upgrade node
 kubectl drain srv38 --ignore-daemonsets
 
 sudo apt-mark unhold kubelet kubectl && \
-sudo apt-get install -y kubelet=1.30.1-1.1 kubectl=1.30.1-1.1 && \
+sudo apt install -y kubelet=1.37.1-1.1 kubectl=1.37.1-1.1 && \
 sudo apt-mark hold kubelet kubectl
 
 sudo systemctl daemon-reload
@@ -485,10 +471,10 @@ kubectl uncordon srv38
 Verify the status of the cluster:
 
 ```bash
-kubectl get nodes
-NAME    STATUS   ROLES           AGE   VERSION
-srv37   Ready    control-plane   38m   v1.30.1
-srv38   Ready    <none>          33m   v1.30.1
+kubectl get nodes -o wide
+NAME    STATUS   ROLES           AGE    VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION             CONTAINER-RUNTIME
+srv37   Ready    control-plane   1d1h   v1.37.1   10.11.1.37    <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.4.3
+srv38   Ready    <none>          1d1h   v1.37.1   10.11.1.38    <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.4.3
 ```
 
 ### Manage role based access control (RBAC)
@@ -510,7 +496,7 @@ A few steps are required in order to get a normal user to be able to authenticat
 Create a private key and a CSR using `openssl`:
 
 ```bash
-openssl genrsa -out peasant.key 2048
+openssl genrsa -out peasant.key 4096
 openssl req -new -key peasant.key -out peasant.csr
 ```
 
@@ -525,7 +511,7 @@ kind: CertificateSigningRequest
 metadata:
   name: peasant
 spec:
-  request: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURSBSRVFVRVNULS0tLS0KTUlJQ2lEQ0NBWEFDQVFBd1F6RUxNQWtHQTFVRUJoTUNSMEl4RURBT0JnTlZCQWdNQjBodmJXVnNZV0l4RURBTwpCZ05WQkFvTUIwaHZiV1ZzWVdJeEVEQU9CZ05WQkFNTUIzQmxZWE5oYm5Rd2dnRWlNQTBHQ1NxR1NJYjNEUUVCCkFRVUFBNElCRHdBd2dnRUtBb0lCQVFEYm4xd3c5bExDbERDd1EyeTlsVE1sSG9SUHNJS0VmbnFvb25mUmZiMnQKdzE5dzhrK3BGbkJsQkVxNEtSTldHSThnRkpab2MvS0lJN25lUnQwVDNnSkcrV09hWW56M2lYK3liL3IyNmh6ZwpTUWVWVjJCVEYxTVp3T0FmcjJpa2dPN1l4Z1YrZ0gwNFRmU1hKRUdSa2hUWEs4bWZzT3NrMHpnWW1NRHgvSkxpCmVZSWdlSkZMVnhoeCtUU3B2NzZQREk4OEJrVXpQbzYrQ2hXaExPcHRsL041Ym5BWXpXY2hIa2VTbGEwcC9UNnAKZ2RtR0tPOXkyN3k5bUx0MnJkd1Q2Tld5cXBsQk9ZbzloZ0VzKy9BYm5CSllvc0VMUzBKZmxpai90S3hEUyt0Qwp5YUY5NmQ0eTd3MUE3eVk4bmxZV3VIOFRUbXg4N0VySHA2OE16eUlZcmVYSkFnTUJBQUdnQURBTkJna3Foa2lHCjl3MEJBUXNGQUFPQ0FRRUFOMVIzY2Z4bTErZ0NiS1hxK0oyUkJ4eUFrSnFxNzF0SlZBemJmT3dScDV6REk4WTAKUHhCYlpBTjVGZVh3UFRyZnlPNm50TDFWSy9vTW9ETXoxTXNPZDZ5OXp6RGZYaHZRb3EvWW1Yd1g3M05iVzhJNQpweG1PRWkyeTZydEd2eVA2SHpicmtGTnNiVklPRktWMWhPSU9neitvd25TOFpUNWZzQmZOdXQ3eTRJTEZydmNRCnl6Mk0rWlAyWm96VlZ0NE9GaXNSSUF1MGlocE5Uc0ZLNkZUM3ZjblQ4bnZHQm5rS0NEeEh2YmRWVVdDK2xIZmkKZDI2Q3FwVmxQemNQRnRqRCtYQyswU2UzamJ1eW40MkxJYzRkaVBHUDA0a2Nsa2NLLzF1Z2NITHNCSjZZUGdyeQpSc05iQkhCSHM3c1hvNUw4NHIyOGlTL0RWR281d2tSd2hHNzlwUT09Ci0tLS0tRU5EIENFUlRJRklDQVRFIFJFUVVFU1QtLS0tLQo=
+  request: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURSBSRVFVRVNULS0tLS0KTUlJRWlqQ0NBbklDQVFBd1JURUxNQWtHQTFVRUJoTUNSMEl4RXpBUkJnTlZCQWdNQ2xOdmJXVXRVM1JoZEdVeApJVEFmQmdOVkJBb01HRWx1ZEdWeWJtVjBJRmRwWkdkcGRITWdVSFI1SUV4MFpEQ0NBaUl3RFFZSktvWklodmNOCkFRRUJCUUFEZ2dJUEFEQ0NBZ29DZ2dJQkFLVWxSQmRETGZuejNsRDNtZVpUUGQ5cHZKL0lsNmNsYS9NTTVTVjMKWVVFaGIzRkVYaTNna3BiMEtkc3p5QjJTdmdtSjdlWTVXMmo5d3QzODR4QjFRYXk3elF4RExrS2JGUXFhWjhjUAp2YlpsN1JhZ1dFejd1clBNTWY5V3htb0tMcklBZmpVaTNKWUd1MDd6a09yQktNbHk5N1cyRmVvdGFpQkpwWURjCk5BZHBWK3FnMzZBUzNLd25qTlc3VVVXQ094L2V3MmZPdlVWNlhSQUdZOWtpaFY0SlZOT2hHcEVXK2tZTW9OZnoKc3Q2ay9nRmdHNTNPWVhYa3g5SG5lbEhHTmNvNHZxcGswM0U5V1hCbDBaUXBBb2NCM09LMG8zOVQ2ZUlNZktMZAplOWJraE8yc0U2VzloM3pEeTRhU29HbkZMbmp5WGRoMlAwT2xrZ1RHTXZBN09JVnM0c05RQjE2eHRPNk96N2xqCnZEdi9YTnJ2RTdPdzFWTE5GbHpnREJBd05WZ3RUbCtTQ2lCbWhFck1ZTXhRbnd0WWVkUk41S0JDNGk2d3kzaEMKZlNLamM3UWduaWNIcFRpcGFvUlJvcFhLZjV0bHA0bkZIc3ErbHAxaEQ2RUZrR3Z2dUQrOFA4cG5mMHA5bmVSTgpGU3JISFFGbjcydldDaWhodnFSR1ZMNk1nMXVFR2FCRFB1c2lGdHJJd2tHSGZwOGppTTh3UDBaYUhlZ2lBL0dlCllyczN3Y3drUEtlTjhyYnZJVFNGaVhYbXJ2OEJPdjkrSlVkTFBuOHRaRjR0cGdrdzhBOEE3WUtWVS9vTXc3SC8KS3BxM25PdnRnemlFRjBKOXFiLzgxT0lscGlYaGlGVjgzRnZsUTVqTkRMUXFlWUFjTHdFZ1pJV1pkbmlZTlR4NQpDKzlaQWdNQkFBR2dBREFOQmdrcWhraUc5dzBCQVFzRkFBT0NBZ0VBUG9HZzlqTFQzOFc1VnNVOGpjTW82eHpZCktXMXdLeU01Mysyc2xidURUZXJPdnhmdWZsaXVpaExoWUI1MVF3ZStUWmNKV2RnNjBrNkQzUnUrRlkrYmVPWXYKUVh5VW4wZ01GSXo5dlFyTjVQdE9YRjJyVDRDUWNEZldNQk5xYnhWcmJFMU9pSW12dW1BdGs4S1lVeUNBZlJOVQpxRVZpcGRmQ0RBaEQzT1JkVlcxMk1PMnkwem1Kc0x4VnNOSWxHWFBWNWMxTkRLTUtUcFROcGhJZ3M0aEtLdFJTClJsTkpkSEhVdmIrN2p1UU5EREgyZ3Z4dno4THRIeXl4Wm83VVJ0cGJnYVVOSzV1Zy9xR0FESW5IYXJmZi9ubDkKYXdCUVF4dU1EVS9sczdSQ05TelF2ZG1FSjZQbWVDUDZDeGR1TVRHS296L3Y1dWFDR3U1SjREd3VNdHBSa295VwpFdGgxK1ZqV0VOaHRTUUJmWFdhSDdRRDlRSzNIcnhkQ053UE8wOENmRjZ5aGp6YzdqV2NyRlQ0MHBaSzRvTlRTCkYwb0c5NDFMM0ludVN1WHk4TUFXbWVibXJady9VcTc1UGNIOCtUcHZQa0pqcThybmdMWml3MmYwVUxxVno0cUIKczFtd2h3QVhvQXpnQW44NU9WT1NBS3dMZmNEbzMzblJjV2QwdUFETFVGaG9oM1pKV3dQcCtFc015cC9PdlkycAp1djZ1TFBwK25VeXM2V0x6b3QxM2hsaXZBTHRUS0NaMEJGNGtyZ0JsRXlvSzZqd2tuZmdybWRYS0hnY0ZCK1BSCmhHQk13Mlc0d0JkeGtNODNrR3dvV2h0ajQ2NmFmeHhLRzhDSFFCanVUaHB1YUxYaHA1SlE2dm1nOUJGSm5XcloKTU5mdUNncCt6MVhKN1J2b01Xbz0KLS0tLS1FTkQgQ0VSVElGSUNBVEUgUkVRVUVTVC0tLS0tCg==
   signerName: kubernetes.io/kube-apiserver-client
   usages:
   - client auth
@@ -573,7 +559,6 @@ no
 2. Create a cluster role `kubernetes-dashboard-clusterrole` that grants permissions `get,list,watch` to resources `pods,nodes` to API group `metrics.k8s.io`.
 3. Grant the service account access to the cluster by creating a cluster role binding `kubernetes-dashboard-role-binding`.
 
-
 Create a service account:
 
 ```bash
@@ -607,7 +592,7 @@ A stacked HA cluster is a topology where the distributed data storage cluster pr
 Create a kube-apiserver load balancer with a name that resolves to DNS. Install HAProxy and allow it to listen on kube-apiserver port 6443, configure firewall to allow inbound HAProxy traffic on kube-apiserver port 6443.
 
 ```bash
-sudo apt-get -y install haproxy psmisc
+sudo apt install -y haproxy psmisc
 ```
 
 Configure HAProxy <code>/etc/haproxy/haproxy.cfg</code>:
@@ -679,7 +664,7 @@ Docs: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#roll
 
 **Exercise 1**: perform the following tasks.
 
-1. Create a deployment object `httpd-pii-demo` consisting of 4 pods, each containing a single `lisenet/httpd-pii-demo:0.2` container. It should be able to run on control-plane nodes as well.
+1. Create a deployment object `httpd-pii-demo` consisting of 4 pods, each containing a single `lisenet/httpd-pii-demo:1.0.0` container. It should be able to run on control-plane nodes as well.
 2. Identify the update strategy employed by this deployment.
 3. Modify the update strategy so `maxSurge` is equal to `50%` and `maxUnavailable` is equal to `50%`.
 4. Perform a rolling update to this deployment so that the image gets updated to `lisenet/httpd-pii-demo:0.3`.
@@ -688,7 +673,7 @@ Docs: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#roll
 Imperative commands:
 
 ```bash
-kubectl create deploy httpd-pii-demo --image=lisenet/httpd-pii-demo:0.2 --replicas=4 -n cka
+kubectl create deploy httpd-pii-demo --image=lisenet/httpd-pii-demo:1.0.0 --replicas=4 -n cka
 kubectl describe deploy httpd-pii-demo -n cka
 kubectl edit deploy httpd-pii-demo -n cka
 kubectl set image deploy/httpd-pii-demo httpd-pii-demo=lisenet/httpd-pii-demo:0.3 -n cka
@@ -725,7 +710,7 @@ spec:
       - effect: NoSchedule
         key: node-role.kubernetes.io/control-plane
       containers:
-      - image: lisenet/httpd-pii-demo:0.2
+      - image: lisenet/httpd-pii-demo:1.0.0
         name: httpd-pii-demo
 ```
 
@@ -779,22 +764,22 @@ Docs: https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-con
 
 **Exercise 1**: perform the following tasks to configure application to use a configmap.
 
-1. Create a configmap `webapp-color` that has the following key=value pair:
-    * `key` = color
-    * `value` = blue
-2. Create a pod `webapp-color` that uses `kodekloud/webapp-color` image.
-3. Configure the pod so that the underlying container has the environent variable `APP_COLOR` set to the value of the configmap.
+1. Create a configmap `webapp-colour` that has the following key=value pair:
+    * `key` = colour
+    * `value` = red
+2. Create a pod `webapp-colour` that uses `lisenet/httpd-pii-demo:1.0.0` image.
+3. Configure the pod so that the underlying container has the environent variable `BG_COLOUR` set to the value of the configmap.
 4. Check pod logs to ensure that the variable has been set correctly.
 
 Imperative commands:
 
 ```bash
-kubectl create cm webapp-color --from-literal=color=blue -n cka
-kubectl run webapp-color --image=kodekloud/webapp-color \
-  --dry-run=client -o yaml -n cka > webapp-color.yaml
+kubectl create cm webapp-colour --from-literal=colour=red -n cka
+kubectl run webapp-colour --image=lisenet/httpd-pii-demo \
+  --dry-run=client -o yaml -n cka > webapp-colour.yaml
 ```
 
-Edit the file `webapp-color.yaml` and add `env` section:
+Edit the file `webapp-colour.yaml` and add `env` section:
 
 ```yaml
 ---
@@ -802,29 +787,29 @@ apiVersion: v1
 kind: Pod
 metadata:
   labels:
-    run: webapp-color
-  name: webapp-color
+    run: webapp-colour
+  name: webapp-colour
   namespace: cka
 spec:
   containers:
-  - image: kodekloud/webapp-color
-    name: webapp-color
+  - image: lisenet/httpd-pii-demo:1.0.0
+    name: webapp-colour
     env:
       # Define the environment variable
-      - name: APP_COLOR
+      - name: BG_COLOUR
         valueFrom:
           configMapKeyRef:
-            # The ConfigMap containing the value you want to assign to APP_COLOR
-            name: webapp-color
+            # The ConfigMap containing the value you want to assign to BG_COLOUR
+            name: webapp-colour
             # Specify the key associated with the value
-            key: color
+            key: colour
 ```
 
 Deploy the pod and validate:
 
 ```bash
-kubectl apply -f webapp-color.yml
-kubectl logs webapp-color -n cka | grep "Color from environment variable"
+kubectl apply -f webapp-colour.yaml
+kubectl -n cka exec webapp-colour -- env | grep BG_COLOUR
 ```
 
 Declarative YAML:
@@ -832,33 +817,33 @@ Declarative YAML:
 ```yaml
 ---
 apiVersion: v1
-data:
-  color: blue
 kind: ConfigMap
 metadata:
-  name: webapp-color
+  name: webapp-colour
   namespace: cka
+data:
+  colour: red
 ---
 apiVersion: v1
 kind: Pod
 metadata:
   labels:
-    run: webapp-color
-  name: webapp-color
+    run: webapp-coluor
+  name: webapp-colour
   namespace: cka
 spec:
   containers:
-  - image: kodekloud/webapp-color
-    name: webapp-color
+  - image: lisenet/httpd-pii-demo:1.0.0
+    name: webapp-colour
     env:
       # Define the environment variable
-      - name: APP_COLOR
+      - name: BG_COLOUR
         valueFrom:
           configMapKeyRef:
-            # The ConfigMap containing the value you want to assign to APP_COLOR
-            name: webapp-color
+            # The ConfigMap containing the value you want to assign to BG_COLOUR
+            name: webapp-colour
             # Specify the key associated with the value
-            key: color
+            key: colour
 ```
 
 **Exercise 2**: perform the following tasks to configure application to use a configmap.
@@ -869,7 +854,7 @@ spec:
   protocol = http
   http_port = 3000
 ```
-2. Create a pod `grafana` that uses `grafana/grafana:9.3.1` image.
+2. Create a pod `grafana` that uses `grafana/grafana:13.4.0` image.
 3. Mount the configmap to the pod using `/etc/grafana/grafana.ini` as a `mountPath` and `grafana.ini` as a `subPath`.
 
 Imperative commands:
@@ -883,7 +868,7 @@ EOF
 
 kubectl create configmap grafana-ini --from-file=grafana.ini -n cka
 
-kubectl run grafana --image=grafana/grafana:9.3.1 \
+kubectl run grafana --image=grafana/grafana:13.4.0 \
   --dry-run=client -o yaml -n cka > grafana.yaml
 ```
 
@@ -900,7 +885,7 @@ metadata:
   namespace: cka
 spec:
   containers:
-  - image: grafana/grafana:9.3.1
+  - image: grafana/grafana:13.4.0
     name: grafana
     volumeMounts:
       - name: grafana-config
@@ -917,7 +902,7 @@ spec:
 Deploy the pod and verify:
 
 ```bash
-kubectl apply -f grafana.yml
+kubectl apply -f grafana.yaml
 
 kubectl exec grafana -n cka -- cat /etc/grafana/grafana.ini
 [server]
@@ -949,7 +934,7 @@ metadata:
   namespace: cka
 spec:
   containers:
-  - image: grafana/grafana:9.3.1
+  - image: grafana/grafana:13.4.0
     name: grafana
     volumeMounts:
       - name: grafana-config
@@ -1031,7 +1016,8 @@ kubectl apply -f mysql-pod-secret.yaml
 ```bash
 kubectl exec mysql-pod-secret -n cka -- env | grep ^MYSQL
 MYSQL_MAJOR=5.7
-MYSQL_VERSION=5.7.37-1debian10
+MYSQL_VERSION=5.7.44-1.el7
+MYSQL_SHELL_VERSION=8.0.35-1.el7
 MYSQL_ROOT_PASSWORD=Mysql5.7RootPassword
 MYSQL_USER=dbadmin
 MYSQL_PASSWORD=Mysql5.7UserPassword
@@ -1087,16 +1073,16 @@ Docs: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#scal
 
 **Exercise**: perform the following tasks.
 
-1. Create a deployment object `nginx-deployment` consisting of 2 pods containing a single `nginx:1.22` container.
+1. Create a deployment object `nginx-deployment` consisting of 2 pods containing a single `nginx:1.30` container.
 2. Increase the deployment size by adding 1 additional pod. Record the action.
 3. Decrease the deployment back to its original size of 2 pods. Record the action.
 
 Imperative commands:
 
 ```bash
-kubectl create deploy nginx-deployment --image=nginx:1.22 --replicas=2 -n cka
-kubectl scale deploy nginx-deployment --replicas=3 --record -n cka
-kubectl scale deploy nginx-deployment --replicas=2 --record -n cka
+kubectl create deploy nginx-deployment --image=nginx:1.30 --replicas=2 -n cka
+kubectl scale deploy nginx-deployment --replicas=3 -n cka
+kubectl scale deploy nginx-deployment --replicas=2 -n cka
 ```
 
 Declarative YAML (initial):
@@ -1121,7 +1107,7 @@ spec:
         app: nginx-deployment
     spec:
       containers:
-      - image: nginx:1.22
+      - image: nginx:1.30
         name: nginx
 ```
 
@@ -1147,7 +1133,7 @@ spec:
         app: nginx-deployment
     spec:
       containers:
-      - image: nginx:1.22
+      - image: nginx:1.30
         name: nginx
 ```
 
@@ -1216,9 +1202,9 @@ kubectl describe po/httpd-liveness-readiness -n cka | grep tcp
 **Exercise 2**: perform the following tasks.
 
 1. Create a pod called `multi-container` that has the following:
-    * A container named `blue` with `lisenet/httpd-pii-demo:0.2` image.
+    * A container named `blue` with `lisenet/httpd-pii-demo:1.0.0` image.
     * A container named `healthcheck` with `lisenet/httpd-healthcheck:1.0.0` image.
-    * An `initContainer` named `busybox` with `busybox:1.35.0` image. Container runs the following command: `echo FIRST`.
+    * An `initContainer` named `busybox` with `busybox:1.38.0` image. Container runs the following command: `echo FIRST`.
 
 Imperative commands:
 
@@ -1240,13 +1226,13 @@ metadata:
   namespace: cka
 spec:
   containers:
-  - image: lisenet/httpd-pii-demo:0.2
+  - image: lisenet/httpd-pii-demo:1.0.0
     name: blue
   - image: lisenet/httpd-healthcheck:1.0.0
     name: healthcheck
   initContainers:
   - name: busybox
-    image: busybox:1.35.0
+    image: busybox:1.38.0
     command: ['sh', '-c', 'echo FIRSH']
 ```
 
@@ -1369,7 +1355,7 @@ Deploy the pod:
 
 ```bash
 kubectl apply -f httpd-healthcheck-memlimit.yaml
-The Pod "httpd-healthcheck-memlimit" is invalid: spec.containers[0].resources.requests: Invalid value: "100Mi": must be less than or equal to memory limit
+The Pod "httpd-healthcheck-memlimit" is invalid: spec.containers[0].resources.requests: Invalid value: "100Mi": must be less than or equal to memory limit of 30Mi
 ```
 
 ### Awareness of manifest management and common templating tools
@@ -1403,7 +1389,7 @@ kubernetes   ClusterIP   10.96.0.1    <none>        443/TCP   12d
 Change the Service CIDR on the kube-apiserver:
 
 ```bash
-sed -i 's/10.96.0.0/10.112.0.0/g' /etc/kubernetes/manifests/kube-apiserver.yaml
+sudo sed -i 's/10.96.0.0/10.112.0.0/g' /etc/kubernetes/manifests/kube-apiserver.yaml
 ```
 
 Give it a some time for the kube-apiserver to restart. Check the pod was restarted using `crictl`:
@@ -1416,7 +1402,7 @@ a34270848373d  f40be0088a83e  About a minute ago  Running  kube-apiserver ...
 Do the same for the controller manager:
 
 ```bash
-sed -i 's/10.96.0.0/10.112.0.0/g' /etc/kubernetes/manifests/kube-controller-manager.yaml
+sudo ed -i 's/10.96.0.0/10.112.0.0/g' /etc/kubernetes/manifests/kube-controller-manager.yaml
 ```
 
 Give it some time for the controller-manager to restart. Check the pod was restarted using `crictl`:
@@ -1433,7 +1419,7 @@ kubectl create svc clusterip new-cluster-ip --tcp 8080
 
 kubectl get svc/new-cluster-ip
 NAME             TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)    AGE
-new-cluster-ip   ClusterIP   10.118.114.114   <none>        8080/TCP   7s
+new-cluster-ip   ClusterIP   10.97.15.186     <none>        8080/TCP   7s
 ```
 
 Kubernetes services are implemented using `iptables` rules on all nodes. Save firewall rules for the service:
@@ -1465,7 +1451,7 @@ Docs: https://kubernetes.io/docs/concepts/services-networking/network-policies/
 
 1. Create a pod `httpd-netpol-blue` that uses image `lisenet/httpd-pii-demo:0.2` and has a label of `app=blue`.
 2. Create a pod `httpd-netpol-green` that uses image `lisenet/httpd-pii-demo:0.3` and has a label of `app=green`.
-3. Create a pod `curl-netpol` that uses image `curlimages/curl:7.87.0` and has a label of `app=admin`. The pod should run the following command `sleep 1800`.
+3. Create a pod `curl-netpol` that uses image `curlimages/curl:8.24.0` and has a label of `app=admin`. The pod should run the following command `sleep 1800`.
 4. Create a `NetworkPolicy` called `netpol-blue-green`.
 5. The policy should allow the `busybox` pod only to:
     * connect to `httpd-netpol-blue` pods on port `80`.
@@ -1478,7 +1464,7 @@ Imperative commands. Create pods:
 ```bash
 kubectl run httpd-netpol-blue --image="lisenet/httpd-pii-demo:0.2" --labels=app=blue -n cka
 kubectl run httpd-netpol-green --image="lisenet/httpd-pii-demo:0.3" --labels=app=green -n cka
-kubectl run curl-netpol --image="curlimages/curl:7.87.0" --labels=app=admin -n cka -- sleep 1800
+kubectl run curl-netpol --image="curlimages/curl:8.24.0" --labels=app=admin -n cka -- sleep 1800
 ```
 
 Get IP addresses of pods and test web access.
@@ -1486,20 +1472,21 @@ Get IP addresses of pods and test web access.
 ```bash
 kubectl get po -o wide -n cka | awk '{ print $1" "$6 }'
 NAME IP
-curl-netpol 192.168.135.204
-httpd-netpol-blue 192.168.137.36
-httpd-netpol-green 192.168.137.40
+curl-netpol 10.244.1.25
+httpd-netpol-blue 10.244.1.23
+httpd-netpol-green 10.244.1.24
 
-kubectl -n cka exec curl-netpol -- curl -sI http://192.168.137.36
+
+kubectl -n cka exec curl-netpol -- curl -sI http://10.244.1.23
 HTTP/1.1 200 OK
-Date: Mon, 21 Feb 2022 01:05:37 GMT
+Date: Tue, 21 Feb 2023 01:05:37 GMT
 Server: Apache/2.4.48 (Debian)
 X-Powered-By: PHP/7.3.30
 Content-Type: text/html; charset=UTF-8
 
-kubectl -n cka exec curl-netpol -- curl -sI http://192.168.137.40
+kubectl -n cka exec curl-netpol -- curl -sI http://10.244.1.24
 HTTP/1.1 200 OK
-Date: Mon, 21 Feb 2022 01:05:37 GMT
+Date: Tue, 21 Feb 2023 01:05:37 GMT
 Server: Apache/2.4.48 (Debian)
 X-Powered-By: PHP/7.3.30
 Content-Type: text/html; charset=UTF-8
@@ -1543,14 +1530,14 @@ netpol-blue-green   app=admin      29s
 Test web access again:
 
 ```bash
-kubectl -n cka exec curl-netpol -- curl -sI --max-time 5 http://192.168.137.36
+ kubectl -n cka exec curl-netpol -- curl -sI --max-time 5 http://10.244.1.23
 HTTP/1.1 200 OK
-Date: Mon, 21 Feb 2022 01:05:37 GMT
+Date: Tue, 21 Feb 2023 01:25:37 GMT
 Server: Apache/2.4.48 (Debian)
 X-Powered-By: PHP/7.3.30
 Content-Type: text/html; charset=UTF-8
 
-kubectl -n cka exec curl-netpol -- curl -sI --max-time 5 http://192.168.137.40
+kubectl -n cka exec curl-netpol -- curl -sI --max-time 5 http://10.244.1.24
 command terminated with exit code 28
 ```
 
@@ -1614,7 +1601,7 @@ spec:
   - args:
     - "sleep"
     - "1800"
-    image: curlimages/curl:7.87.0
+    image: curlimages/curl:8.24.0
     name: curl-netpol
 ```
 
@@ -1918,7 +1905,7 @@ As of Kubernetes v1.12, CoreDNS is the recommended DNS Server, replacing kube-dn
 
 **Exercise**: perform the following tasks.
 
-1. Create a pod `busybox` that uses `busybox` image and run the following command `sleep 7200`.
+1. Create a pod `busybox` that uses `busybox:1.38.0` image and run the following command `sleep 7200`.
 2. Exec a command in the container to show what nameservers have been configured in `/etc/resolv.conf`.
 3. Exec a command in the container to perform `nslookup` on service `httpd-healthcheck-loadbalancer`.
 4. Verify that the IP address returned matches with the service IP reported by Kubernetes.
@@ -1928,7 +1915,7 @@ As of Kubernetes v1.12, CoreDNS is the recommended DNS Server, replacing kube-dn
 Imperative commands:
 
 ```bash
-kubectl -n cka run busybox --image=busybox -- sleep 7200
+kubectl -n cka run busybox --image=busybox:1.38.0 -- sleep 7200
 
 kubectl -n cka exec busybox  -- cat /etc/resolv.conf
 search cka.svc.cluster.local svc.cluster.local cluster.local
@@ -2452,7 +2439,7 @@ Docs: https://kubernetes.io/docs/tutorials/stateful-application/mysql-wordpress-
     * The container in the pod should `runAsUser=65534` and `runAsGroup=65534`.
     * Mount the persistent volume at `/var/lib/mysql`.
     * There should be only `1 replica` running.
-    * Define `initContainer` called `fix-permissions` that uses image `busybox:1.35`.
+    * Define `initContainer` called `fix-permissions` that uses image `busybox:1.38.0`.
     * The `initContainer` should `runAsUser=0`.
     * The `initContainer` should to mount the persistent volume and run the following command: `["sh", "-c", "chown -R 65534:65534 /var/lib/mysql"]`.
 6. Configure `mysql` stateful set deployment so that the underlying container has the following environment variables set:
@@ -2558,7 +2545,7 @@ spec:
           claimName: pvc-mysql
       initContainers:
         - name: fix-permissions
-          image: busybox:1.35
+          image: busybox:1.38.0
           command: ["sh", "-c", "chown -R 65534:65534 /var/lib/mysql"]
           securityContext:
             runAsUser: 0

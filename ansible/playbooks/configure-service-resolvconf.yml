@@ -1,0 +1,10 @@
+---
+- name: Configure Resolvconf
+  hosts: dns1,dns2,storage1,kvm1,k8s
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../vars/versions.yml
+  roles:
+    - hl.resolvconf
+...

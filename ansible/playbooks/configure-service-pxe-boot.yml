@@ -1,0 +1,10 @@
+---
+- name: Configure PXE Boot Host
+  hosts: storage1
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../vars/versions.yml
+  roles:
+    - hl.pxe-boot-server
+...

@@ -1,0 +1,10 @@
+---
+- name: Configure Hostsfile
+  hosts: dns1,dns2,kvm1,k8s,storage1
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../vars/versions.yml
+  roles:
+    - hl.hostsfile
+...

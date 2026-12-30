@@ -1,0 +1,62 @@
+---
+image:
+  pullPolicy: IfNotPresent
+
+podAnnotations:
+  prometheus.io/port: "9793"
+  prometheus.io/scrape: "true"
+  prometheus.io/path: "/metrics"
+
+hostPathsExporter:
+  resources:
+    limits:
+      cpu: 200m
+      memory: 256Mi
+    requests:
+      cpu: 10m
+      memory: 16Mi
+  daemonSets:
+    cp:
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: ""
+      tolerations:
+        - effect: NoSchedule
+          key: node-role.kubernetes.io/control-plane
+          operator: Exists
+      watchDirectories:
+        - /etc/kubernetes/pki/
+        - /etc/kubernetes/pki/etcd/
+      watchFiles:
+        - /var/lib/kubelet/pki/kubelet-client-current.pem
+        - /var/lib/kubelet/pki/kubelet.crt
+      watchKubeconfFiles:
+        - /etc/kubernetes/kubelet.conf
+        - /etc/kubernetes/admin.conf
+    nodes:
+      watchDirectories:
+        - /etc/kubernetes/pki/
+      watchFiles:
+        - /var/lib/kubelet/pki/kubelet-client-current.pem
+        - /var/lib/kubelet/pki/kubelet.crt
+      watchKubeconfFiles:
+        - /etc/kubernetes/kubelet.conf
+
+secretsExporter:
+  enabled: true
+  resources:
+    limits:
+      cpu: 200m
+      memory: 150Mi
+    requests:
+      cpu: 10m
+      memory: 20Mi
+
+service:
+  create: false
+
+prometheusServiceMonitor:
+  create: false
+
+prometheusRules:
+  create: false
+...

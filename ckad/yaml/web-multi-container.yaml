@@ -19,7 +19,7 @@ spec:
     volumeMounts:
       - mountPath: /usr/share/nginx/html
         name: webroot
-  - image: busybox:1.35
+  - image: busybox:1.38
     imagePullPolicy: IfNotPresent
     name: sidecar-updater
     command: ["sh","-c","while true; do date | tee /usr/share/nginx/html/index.html; sleep 1; done"]
@@ -27,10 +27,11 @@ spec:
       - mountPath: /usr/share/nginx/html
         name: webroot
   initContainers:
-  - image: busybox:1.35
+  - image: busybox:1.38
     imagePullPolicy: IfNotPresent
     name: init-health
     command: ["sh","-c","echo live > /usr/share/nginx/html/health"]
     volumeMounts:
       - mountPath: /usr/share/nginx/html
         name: webroot
+...

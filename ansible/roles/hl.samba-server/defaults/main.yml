@@ -1,0 +1,25 @@
+---
+packages:
+  - samba
+  - samba-client
+
+systemd_services:
+  - smb
+  - nmb
+
+firewall_port: "samba"
+
+samba_selinux_booleans:
+  - samba_export_all_rw
+  - smbd_anon_write
+
+samba_config_file: "smb.conf"
+samba_guest_account: "nobody"
+
+samba_share_directory_list:
+  - "/mnt/storage/samba"
+  - "/mnt/storage/document"
+  - "/mnt/storage/ISO"
+  - "/mnt/movies"
+  - "/mnt/music"
+...

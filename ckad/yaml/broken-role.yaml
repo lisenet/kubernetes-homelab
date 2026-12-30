@@ -13,3 +13,4 @@ rules:
       - ''
     resources:
       - services/proxy
+...

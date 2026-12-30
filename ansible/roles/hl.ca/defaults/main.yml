@@ -1,0 +1,10 @@
+---
+ca_dir: "/opt/homelab-ca"
+ca_key: "homelab-ca.key"
+ca_crt: "homelab-ca.crt"
+
+domain_name: "hl.test"
+domain_key: "{{ domain_name }}.key"
+domain_csr: "{{ domain_name }}.csr"
+domain_crt: "{{ domain_name }}.crt"
+...

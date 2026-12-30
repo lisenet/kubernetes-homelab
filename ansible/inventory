@@ -1,23 +1,4 @@
-[docker]
-10.11.1.[31:36]
-
-[k8s_first_control_plane]
-10.11.1.31
-
-[k8s_other_control_plane]
-10.11.1.32
-10.11.1.33
-
-[k8s_master:children]
-k8s_first_control_plane
-k8s_other_control_plane
-
-[k8s_node]
-10.11.1.[34:36]
-
-[k8s:children]
-k8s_master
-k8s_node
+# ansible-inventory -i inventory --graph
 
 [dns1]
 10.11.1.2
@@ -25,14 +6,28 @@ k8s_node
 [dns2]
 10.11.1.3
 
-[admin:children]
-dns1
-dns2
+[storage1]
+10.11.1.5
 
-[libvirt]
+[kvm1]
 10.11.1.21
-10.11.1.22
-10.11.1.23
 
-[raspberrypi]
-10.11.1.7
+[k8s_control]
+10.11.1.31
+
+[k8s_worker]
+10.11.1.32
+
+[k8s:children]
+k8s_control
+k8s_worker
+
+[newrelic:children]
+dns1
+storage1
+kvm1
+k8s
+
+[physical_server:children]
+storage1
+kvm1

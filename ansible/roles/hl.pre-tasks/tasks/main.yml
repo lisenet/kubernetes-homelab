@@ -1,0 +1,31 @@
+---
+- name: pre-task | Collect control node versions
+  delegate_to: localhost
+  changed_when: false
+  failed_when: false
+  run_once: true
+  register: pre_task_versions
+  ansible.builtin.command: "{{ item }}"
+  loop:
+    - "ansible-community --version"
+    - "ansible --version"
+    - "{{ ansible_playbook_python }} --version"
+
+- name: pre-task | Show control node versions
+  ansible.builtin.debug:
+    msg:
+      - "{{ pre_task_versions.results[0].stdout }}"
+      - "{{ pre_task_versions.results[1].stdout_lines[0] }}"
+      - "{{ pre_task_versions.results[2].stdout }}"
+
+- name: pre-task | Get Python version on managed node
+  changed_when: false
+  failed_when: false
+  run_once: true
+  register: pre_task_managed_node_versions
+  ansible.builtin.command: "{{ ansible_python_interpreter | default(ansible_facts['python']['executable'] | default('python3')) }} --version"
+
+- name: pre-task | Show managed node Python version
+  ansible.builtin.debug:
+    msg: "{{ inventory_hostname }}: {{ pre_task_managed_node_versions.stdout | default(pre_task_managed_node_versions.stderr) }}"
+...

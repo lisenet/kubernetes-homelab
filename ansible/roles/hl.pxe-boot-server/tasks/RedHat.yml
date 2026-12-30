@@ -1,0 +1,190 @@
+---
+- name: RedHat | Install Packages
+  ansible.builtin.package:
+    name: "{{ item }}"
+    state: present
+  loop: "{{ packages }}"
+
+- name: RedHat | Start and Enable Service
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop: "{{ systemd_services }}"
+
+- name: RedHat | Enable Service in Firewalld
+  ansible.posix.firewalld:
+    immediate: true
+    service: "{{ item }}"
+    permanent: true
+    state: enabled
+  loop: "{{ firewall_ports }}"
+
+#
+# Configure VSFTPD server
+#
+- name: RedHat | Enable Passive FTP Range in Firewalld
+  ansible.posix.firewalld:
+    immediate: true
+    port: "{{ pasv_ftp_min_port }}-{{ pasv_ftp_max_port }}/tcp"
+    permanent: true
+    state: enabled
+
+- name: RedHat | Copy Configuration File {{ vsftpd_config_file }}
+  ansible.builtin.template:
+    src: "{{ vsftpd_config_file }}.j2"
+    dest: "/etc/vsftpd/{{ vsftpd_config_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+    force: true
+  notify:
+    - Restart vsftpd
+
+- name: RedHat | Check FTP Port
+  ansible.builtin.wait_for:
+    host: "{{ ansible_facts['fqdn'] }}"
+    port: "21"
+    timeout: 2
+  ignore_errors: true
+  register: ignore_errors_register
+
+- name: RedHat | Create PXE Directories for FTP
+  ansible.builtin.file:
+    path: "{{ ftp_directory }}/pxe/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ networkboot_directory_rocky10 }}"
+    - "{{ networkboot_directory_rocky9 }}"
+
+- name: RedHat | Copy Kickstart Files to FTP Directory
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ ftp_directory }}/pxe/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+    force: true
+  loop:
+    - "{{ kickstart_file_rocky10_autopart }}"
+    - "{{ kickstart_file_rocky10_host }}"
+    - "{{ kickstart_file_rocky10_packer }}"
+    - "{{ kickstart_file_rocky9_autopart }}"
+    - "{{ kickstart_file_rocky9_host }}"
+    - "{{ kickstart_file_rocky9_packer }}"
+
+#
+# Configure TFTP server
+#
+- name: RedHat | Create Directory pxelinux.cfg in {{ tftp_directory }}
+  ansible.builtin.file:
+    path: "{{ tftp_directory }}/pxelinux.cfg"
+    state: directory
+    mode: "0755"
+
+- name: RedHat | Create File pxelinux.cfg/default in {{ tftp_directory }}
+  ansible.builtin.template:
+    src: "default.j2"
+    dest: "{{ tftp_directory }}/pxelinux.cfg/default"
+    owner: root
+    group: root
+    mode: "0644"
+    force: true
+
+- name: RedHat | Create Network Boot Directories
+  ansible.builtin.file:
+    path: "{{ tftp_directory }}/networkboot/{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ networkboot_directory_rocky10 }}"
+    - "{{ networkboot_directory_rocky9 }}"
+
+- name: RedHat | Copy Syslinux Files to TFTP Directory
+  ansible.builtin.copy:
+    src: "/usr/share/syslinux/"
+    dest: "{{ tftp_directory }}/"
+    remote_src: true
+    mode: "0644"
+    directory_mode: "0755"
+
+- name: RedHat | Set Permission on {{ tftp_directory }}
+  ansible.builtin.file:
+    path: "{{ tftp_directory }}"
+    state: directory
+    mode: "0755"
+
+#
+# Configure Nginx server
+#
+- name: RedHat | Create Directory pub in {{ nginx_directory }}
+  ansible.builtin.file:
+    path: "{{ nginx_directory }}/pub"
+    state: directory
+    mode: "0755"
+
+- name: RedHat | Copy Configuration File {{ nginx_config_file }}
+  ansible.builtin.template:
+    src: "{{ nginx_config_file }}.j2"
+    dest: "/etc/nginx/{{ nginx_config_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+    force: true
+  notify:
+    - Restart nginx
+
+- name: RedHat | Check Nginx Port
+  ansible.builtin.wait_for:
+    host: "{{ ansible_facts['fqdn'] }}"
+    port: "80"
+    timeout: 2
+  ignore_errors: true
+  register: ignore_errors_register
+
+#
+# Download PXE boot installation media
+#
+- name: RedHat | Check /root free space
+  ansible.builtin.shell: set -o pipefail && df /root --output\=avail | tail -n1
+  register: root_freespace
+  changed_when: root_freespace.rc != 0
+
+- name: RedHat | Fail if not Enough Free Disk Space in /root
+  ansible.builtin.fail:
+    msg: /root does not have the minimum space required to continue (30GB needed for DVD ISO files)
+  when: root_freespace.stdout|float is lt 3000000
+
+- name: RedHat | Download PXE Boot Media
+  ansible.builtin.include_tasks: download_media.yml
+  loop: "{{ pxe_boot_media }}"
+  loop_control:
+    loop_var: outer_item
+  when: download_pxe_boot_media | bool
+
+#
+# Download Packer media
+#
+- name: RedHat | Check /var free space
+  ansible.builtin.shell: set -o pipefail && df /var --output\=avail | tail -n1
+  register: var_freespace
+  changed_when: var_freespace.rc != 0
+
+- name: RedHat | Fail if not Enough Free Disk Space in /var
+  ansible.builtin.fail:
+    msg: /var does not have the minimum space required to continue (3GB needed for Packer ISO files)
+  when: var_freespace.stdout|float is lt 3000000
+
+- name: RedHat | Download Packer ISO with check (sha256) - this will take time
+  ansible.builtin.get_url:
+    url: "{{ item.iso_url }}"
+    dest: "{{ nginx_directory }}/pub/{{ item.iso_url | basename }}"
+    setype: "httpd_sys_content_t"
+    mode: "0644"
+    checksum: "sha256:{{ item.iso_sha256 }}"
+  loop: "{{ packer_media }}"
+  when: download_packer_media | bool
+  ignore_errors: true
+  register: ignore_errors_register
+...

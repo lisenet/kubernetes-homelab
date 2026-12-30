@@ -1,0 +1,18 @@
+---
+# helm pull trivy-ui/trivy-ui --version 0.0.4 --untar --untardir trivy-ui
+image:
+  pullPolicy: IfNotPresent
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 2Gi
+  requests:
+    cpu: 10m
+    memory: 256Mi
+
+service:
+  type: LoadBalancer
+  port: 80
+  loadBalancerIP: 10.11.1.58
+...

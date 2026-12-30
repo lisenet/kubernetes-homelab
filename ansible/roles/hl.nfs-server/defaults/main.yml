@@ -1,0 +1,16 @@
+---
+packages:
+  - nfs-utils
+
+systemd_service: "nfs-server"
+firewall_port: "nfs"
+
+nfs_dir: "/mnt/nfs"
+
+nfs_pv_dir:
+  - influxdb
+  - kubecost
+  - loki
+  - openvpn
+  - prometheus
+...

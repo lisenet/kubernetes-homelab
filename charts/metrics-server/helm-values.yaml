@@ -1,0 +1,23 @@
+---
+# helm pull metrics-server/metrics-server --version 3.13.0 --untar --untardir metrics-server
+replicas: 1
+
+image:
+  pullPolicy: IfNotPresent
+
+args:
+  - --kubelet-insecure-tls
+
+apiService:
+  insecureSkipTLSVerify: false
+tls:
+  type: helm
+
+resources:
+  limits:
+    cpu: 200m
+    memory: 256Mi
+  requests:
+    cpu: 10m
+    memory: 32Mi
+...

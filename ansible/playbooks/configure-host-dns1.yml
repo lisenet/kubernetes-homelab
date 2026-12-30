@@ -1,0 +1,32 @@
+---
+- name: Create Users
+  hosts: dns1
+  remote_user: root
+  gather_facts: true
+  roles:
+    - hl.users
+  pre_tasks:
+    - name: Run common pre-tasks
+      ansible.builtin.import_role:
+        name: hl.pre-tasks
+
+- name: Configure Host
+  hosts: dns1
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../vars/versions.yml
+  roles:
+    - hl.sshd
+    - hl.resolvconf
+    - hl.timezone
+    - hl.common
+    - hl.hardening
+    - hl.node-exporter
+    - hl.swapfile
+    - hl.bind
+    - hl.dhcpd
+    - hl.postfix
+    - hl.chrony
+    - hl.newrelic-infra
+...

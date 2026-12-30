@@ -17,7 +17,7 @@ spec:
         app: httpd-pii-demo-blue
     spec:
       containers:
-      - image: lisenet/httpd-pii-demo:0.2
+      - image: lisenet/httpd-pii-demo:1.0.0
         imagePullPolicy: IfNotPresent
         name: httpd-pii-demo
 ---
@@ -55,7 +55,7 @@ spec:
         app: httpd-pii-demo-green
     spec:
       containers:
-      - image: lisenet/httpd-pii-demo:0.3
+      - image: lisenet/httpd-pii-demo:1.0.0
         imagePullPolicy: IfNotPresent
         name: httpd-pii-demo
 ---
@@ -101,3 +101,4 @@ spec:
             name: httpd-pii-demo-green
             port:
               number: 80
+...

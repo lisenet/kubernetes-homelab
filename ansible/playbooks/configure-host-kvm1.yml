@@ -1,0 +1,37 @@
+---
+- name: Create Users
+  hosts: kvm1
+  remote_user: root
+  gather_facts: true
+  roles:
+    - hl.users
+
+- name: Configure Host
+  hosts: kvm1
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../vars/versions.yml
+  vars:
+    # For Packer VNC over SSH.
+    sshd_allow_tcp_forwarding: "yes"
+  roles:
+    - hl.sshd
+    - hl.resolvconf
+    - hl.timezone
+    - hl.common
+    - hl.hardening
+    - hl.node-exporter
+    - hl.handle-lid-switch
+    - hl.libvirt
+    - hl.packer
+    - hl.ca
+    - hl.nfs-server
+    - hl.newrelic-infra
+  tasks:
+    - name: Configure Sysctl Values
+      ansible.posix.sysctl:
+        name: "vm.swappiness"
+        value: "1"
+        state: present
+...

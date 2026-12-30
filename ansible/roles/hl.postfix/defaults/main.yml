@@ -1,0 +1,16 @@
+---
+packages:
+  - postfix
+  - cyrus-sasl-plain
+
+systemd_service: "postfix"
+firewall_port: "smtp"
+
+postfix_config_file: "main.cf"
+sasl_auth_file: "sasl_passwd"
+
+secure_smtp_host: "defined in secure.yml as secure_smtp_host"
+secure_smtp_port: "defined in secure.yml as secure_smtp_port"
+secure_smtp_username: "defined in secure.yml as secure_smtp_username"
+secure_smtp_password: "defined in secure.yml as secure_smtp_password"
+...

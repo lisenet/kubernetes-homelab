@@ -1,0 +1,58 @@
+---
+- name: RedHat | Create {{ ca_dir }}
+  ansible.builtin.file:
+    name: "{{ ca_dir }}"
+    state: directory
+    owner: 0
+    group: 0
+    mode: "0755"
+
+- name: RedHat | Generate CA private key {{ ca_key }}
+  community.crypto.openssl_privatekey:
+    path: "{{ ca_dir }}/{{ ca_key }}"
+    size: 4096
+    type: RSA
+    mode: "0600"
+
+- name: RedHat | Generate CA cert {{ ca_crt }}
+  ansible.builtin.command:
+    cmd: >
+      openssl req -x509 -new -nodes
+      -key "{{ ca_dir }}/{{ ca_key }}"
+      -sha256 -days 3650
+      -subj "/CN=Homelab CA"
+      -out "{{ ca_dir }}/{{ ca_crt }}"
+    creates: "{{ ca_dir }}/{{ ca_crt }}"
+
+- name: RedHat | Generate wildcard domain private key {{ domain_key }}
+  community.crypto.openssl_privatekey:
+    path: "{{ ca_dir }}/{{ domain_key }}"
+    size: 4096
+    type: RSA
+    mode: "0600"
+
+- name: RedHat | Generate CSR for wildcard domain {{ domain_csr }}
+  community.crypto.openssl_csr:
+    path: "{{ ca_dir }}/{{ domain_csr }}"
+    privatekey_path: "{{ ca_dir }}/{{ domain_key }}"
+    subject:
+      commonName: "{{ domain_name }}"
+      organizationName: "homelab"
+    subject_alt_name:
+      - "DNS:{{ domain_name }}"
+      - "DNS:*.{{ domain_name }}"
+
+- name: RedHat | Sign wildcard certificate with Homelab CA {{ domain_crt }}
+  ansible.builtin.command:
+    cmd: >
+      openssl x509 -req
+      -in "{{ ca_dir }}/{{ domain_csr }}"
+      -CA "{{ ca_dir }}/{{ ca_crt }}"
+      -CAkey "{{ ca_dir }}/{{ ca_key }}"
+      -CAcreateserial
+      -out "{{ ca_dir }}/{{ domain_crt }}"
+      -days 1825
+      -sha256
+      -copy_extensions copy
+    creates: "{{ ca_dir }}/{{ domain_crt }}"
+...

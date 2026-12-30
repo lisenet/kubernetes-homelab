@@ -1,6 +1,9 @@
 ---
-- include: setup-RedHat.yml
-  when: (ansible_os_family == 'RedHat') or (ansible_os_family == 'Rocky')
+- name: Include playbook RedHat
+  ansible.builtin.include_tasks: RedHat.yml
+  when: ansible_facts['os_family'] == 'RedHat'
 
-- include: setup-Debian.yml
-  when: (ansible_os_family == 'Debian')
+- name: Include playbook Debian
+  ansible.builtin.include_tasks: Debian.yml
+  when: ansible_facts['os_family'] == 'Debian'
+...

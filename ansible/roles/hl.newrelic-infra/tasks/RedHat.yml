@@ -1,0 +1,41 @@
+---
+- name: RedHat | Include Secure Vars
+  ansible.builtin.include_vars:
+    file: ../defaults/secure.yml
+
+- name: RedHat | Import NewRelic GPG Key from a URL
+  ansible.builtin.rpm_key:
+    state: present
+    key: "{{ newrelic_gpg_key }}"
+
+- name: RedHat | Add NewRelic Repository
+  ansible.builtin.yum_repository:
+    name: newrelic-infra
+    description: "New Relic Infrastructure"
+    file: newrelic-infra
+    baseurl: "https://download.newrelic.com/infrastructure_agent/linux/yum/el/{{ ansible_facts['distribution_major_version'] }}/x86_64/"
+    gpgkey: "https://download.newrelic.com/infrastructure_agent/keys/newrelic_rpm_key_current.gpg"
+    gpgcheck: yes
+    enabled: yes
+
+- name: RedHat | Install Packages
+  ansible.builtin.package:
+    name: "{{ item }}"
+    state: latest
+  loop: "{{ packages }}"
+
+- name: RedHat | Copy NewRelic Configuration File
+  ansible.builtin.template:
+    src: "{{ newrelic_config_file }}.j2"
+    dest: "/etc/{{ newrelic_config_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart newrelic-infra
+
+- name: RedHat | Start and Enable Service {{ systemd_service }}
+  ansible.builtin.service:
+    name: "{{ systemd_service }}"
+    state: started
+    enabled: true
+...

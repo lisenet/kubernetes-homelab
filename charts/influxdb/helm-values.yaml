@@ -1,0 +1,34 @@
+---
+# helm pull influxdata/influxdb2 --version 2.1.2 --untar --untardir influxdb2
+
+image:
+  repository: influxdb
+  tag: 2.8.0
+  pullPolicy: IfNotPresent
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 1024Mi
+  requests:
+    cpu: 10m
+    memory: 200Mi
+
+adminUser:
+  organization: "kubernetes-homelab"
+  bucket: "speedtest"
+  user: "admin"
+  retention_policy: "0s"
+
+persistence:
+  enabled: true
+  useExisting: true
+  name: influxdb-nfs-pvc
+  mountPath: /var/lib/influxdb2
+
+service:
+  type: LoadBalancer
+  loadBalancerIP: 10.11.1.60
+  port: 80
+  targetPort: 8086
+...

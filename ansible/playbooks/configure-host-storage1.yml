@@ -1,0 +1,30 @@
+---
+- name: Create Users
+  hosts: storage1
+  remote_user: root
+  gather_facts: true
+  roles:
+    - hl.users
+
+- name: Configure Host
+  hosts: storage1
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../vars/versions.yml
+  vars:
+    download_pxe_boot_media: false
+    download_packer_media: false
+  roles:
+    - hl.sshd
+    - hl.resolvconf
+    - hl.timezone
+    - hl.common
+    - hl.hardening
+    - hl.node-exporter
+    - hl.handle-lid-switch
+    - hl.pxe-boot-server
+    - hl.samba-server
+    - hl.docker
+    - hl.newrelic-infra
+...

@@ -2,38 +2,25 @@
 
 # Terraform
 
-These resources should be built with Terraform: https://terraform.io
+Manage Kubernetes resources with Terraform.
 
-Manage Kubernetes with Terraform. This effectivelly replaces all `kubectl` and `helm` commands with a single `terraform apply`.
+## Install Terraform and AWS CLI Packages
 
-## Install Terraform
+Install on `storage1` host:
 
 ```bash
 sudo yum install -y yum-utils
 sudo yum-config-manager --add-repo https://rpm.releases.hashicorp.com/RHEL/hashicorp.repo
-sudo yum -y install terraform
+sudo yum install -y terraform
 ```
 
 ```bash
 curl -sSfL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
-unzip ./awscliv2.zip
-sudo ./aws/install
-rm -f awscliv2.zip
+sudo yum install -y unzip
+unzip ./awscliv2.zip && rm -f ./awscliv2.zip
+sudo ./aws/install --update
+aws configure
 ```
-
-## Kubernetes Provider
-
-The Kubernetes provider is used to interact with the resources supported by Kubernetes. The provider needs to be configured with the proper credentials before it can be used.
-
-## Kubectl Provider
-
-This provider is likely the best way of managing Kubernetes resources in Terraform, by allowing you to use yaml.
-
-## Helm Provider
-
-The Helm provider is used to deploy software packages in Kubernetes.
-
-# Deployment
 
 ## Configure AWS S3 and DynamoDB for Remote State Files
 
@@ -43,29 +30,32 @@ https://www.lisenet.com/2020/terraform-with-aws-s3-and-dynamodb-for-remote-state
 
 See required IAM account permissions [terraform-aws-iam-permissions.json](../images/terraform-aws-iam-permissions.json).
 
+# Deployment
+
+## Configure Cluster Access
+
+On `storage1` server, run the following:
+
+```bash
+mkdir -p ~/.kube
+scp root@srv31.hl.test:/etc/kubernetes/admin.conf ~/.kube/config
+```
+
 ## Apply Terraform Configuration
 
-Requires Terraform v1.0 or above.
-
-Terraform has not been configured to create certain namespaces, therefore run the following:
+Deploy this in order.
 
 ```bash
-kubectl create ns kubecost
-kubectl create ns logging
-kubectl create ns speedtest
+cd ./resources-networking/
+terraform init -upgrade && terraform apply
 ```
-
-Change to your project directory and run the following:
 
 ```bash
-terraform init -upgrade
-terraform apply
+cd ./resources-mesh/
+terraform init -upgrade && terraform apply
 ```
 
-# References
-
-https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs
-
-https://registry.terraform.io/providers/gavinbunney/kubectl/latest
-
-https://registry.terraform.io/providers/hashicorp/helm/latest/docs
+```bash
+cd ./resources-monitoring/
+terraform init -upgrade && terraform apply
+```

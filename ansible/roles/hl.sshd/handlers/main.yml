@@ -1,6 +1,6 @@
 ---
-- name: sshd
-  service:
-    name: sshd
+- name: Restart sshd
+  ansible.builtin.service:
+    name: "{{ systemd_service }}"
     state: restarted
-  become: yes
+...

@@ -1,0 +1,77 @@
+---
+# helm repo add kubecost https://kubecost.github.io/kubecost/
+# helm pull kubecost/kubecost --version 3.2.4 --untar --untardir kubecost
+
+global:
+  clusterId: kubernetes-homelab
+  securityContext:
+    fsGroup: 65534
+    runAsGroup: 65534
+    runAsUser: 65534
+    supplementalGroups:
+      - 0
+
+frontend:
+  enabled: true
+  replicas: 1
+  imagePullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 10m
+      memory: 20Mi
+    limits:
+      cpu: 100m
+      memory: 1024Mi
+  service:
+    type: LoadBalancer
+    port: 80
+    annotations:
+      metallb.io/loadBalancerIPs: "10.11.1.59"
+
+localStore:
+  imagePullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 20m
+      memory: 55Mi
+      ephemeral-storage: 1Gi
+    limits:
+      cpu: 200m
+      memory: 1024Mi
+      ephemeral-storage: 2Gi
+  persistentVolume:
+    enabled: true
+    size: 10Gi
+    # This PVC is created by Terraform.
+    existingClaim: "kubecost-nfs-pvc"
+
+aggregator:
+  enabled: true
+  logLevel: error
+  useEmptyDir: true
+
+cloudCost:
+  enabled: false
+clusterController:
+  enabled: false
+diagnostics:
+  enabled: false
+finopsagent:
+  enabled: true
+  agent:
+    exports:
+      diagnostics: false
+      heartbeat: false
+forecasting:
+  enabled: false
+heartbeat:
+  enabled: false
+mcp:
+  enabled: false
+networkCosts:
+  enabled: false
+reporting:
+  logCollection: false
+telemetry:
+  enabled: false
+...

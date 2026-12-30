@@ -1,20 +1,13 @@
 ---
-## Default variables for the role. These variables have the lowest
-## priority of any variables available, and can be easily overridden 
-## by any other variable, including inventory variables.
-
-docker_service: docker
-sysctl_config:
-  - name: net.ipv4.ip_forward
-    value: 1
-
-prerequisites_packages_redhat:
+prerequisites_packages:
   - yum-utils
 
-docker_packages_redhat:
-  - docker-ce-20.10.11-3.el{{ ansible_distribution_major_version }}.x86_64
-  - docker-ce-cli-20.10.11-3.el{{ ansible_distribution_major_version }}.x86_64
-  - containerd.io-1.4.3-3.1.el{{ ansible_distribution_major_version }}.x86_64
+packages:
+  - docker-ce
+  - docker-compose-plugin
+
+systemd_service: "docker"
 
 docker_gpg_key_redhat: "https://download.docker.com/linux/centos/gpg"
 docker_repository_redhat: "https://download.docker.com/linux/centos/$releasever/$basearch/stable"
+...

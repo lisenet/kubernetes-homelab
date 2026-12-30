@@ -1,0 +1,44 @@
+---
+- name: Debian | Create System Group {{ prometheus_user }}
+  ansible.builtin.group:
+    state: present
+    system: true
+    name: "{{ prometheus_user }}"
+
+- name: Debian | Create System User {{ prometheus_user }}
+  ansible.builtin.user:
+    state: present
+    system: true
+    name: "{{ prometheus_user }}"
+    groups: "{{ prometheus_user }}"
+    shell: "/sbin/nologin"
+
+- name: Debian | Download file for version {{ pihole_exporter_version }}
+  ansible.builtin.get_url:
+    url: "{{ pihole_exporter_url }}"
+    dest: "/usr/local/bin/{{ pihole_exporter_binary }}"
+    owner: root
+    group: root
+    mode: "0755"
+    checksum: "sha256:{{ pihole_exporter_url }}.sha256.txt"
+  notify:
+    - Restart service
+
+- name: Debian | Copy Systemd File {{ pihole_exporter_systemd_service }}
+  ansible.builtin.template:
+    src: "{{ pihole_exporter_systemd_service }}.j2"
+    dest: "/etc/systemd/system/{{ pihole_exporter_systemd_service }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Debian | Force Systemd to Reread Configs
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Debian | Start and Enable Service {{ pihole_exporter_systemd_service }}
+  ansible.builtin.service:
+    name: "{{ pihole_exporter_systemd_service }}"
+    state: started
+    enabled: true
+...

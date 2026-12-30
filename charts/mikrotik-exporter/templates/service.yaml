@@ -1,0 +1,16 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "mikrotik-exporter.name" . }}
+  namespace: {{ .Values.namespace }}
+  labels:
+{{ include "mikrotik-exporter.labels" . | indent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+{{ include "mikrotik-exporter.labels" . | indent 4 }}
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.targetPort }}
+

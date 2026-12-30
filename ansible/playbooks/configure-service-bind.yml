@@ -1,0 +1,10 @@
+---
+- name: Configure Bind Host
+  hosts: dns1
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../vars/versions.yml
+  roles:
+    - hl.bind
+...

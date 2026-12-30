@@ -10,3 +10,4 @@ spec:
     - ReadWriteOnce
   persistentVolumeReclaimPolicy: Delete
   storageClassName: portworx-csi
+...

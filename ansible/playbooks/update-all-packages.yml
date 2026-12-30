@@ -1,0 +1,12 @@
+---
+- name: Upgrade Packages
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: RedHat | Upgrade all packages
+      ansible.builtin.package:
+        name: '*'
+        state: latest
+      when: ansible_facts['os_family'] == 'RedHat'
+...

@@ -13,7 +13,7 @@ spec:
   - args:
     - sleep
     - "1800"
-    image: busybox:1.35
+    image: busybox:1.38
     imagePullPolicy: IfNotPresent
     name: unprivileged
     securityContext:
@@ -21,3 +21,4 @@ spec:
       runAsUser: 2222
       capabilities:
         add: ["SYS_TIME"]
+...

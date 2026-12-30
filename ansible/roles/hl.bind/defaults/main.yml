@@ -1,0 +1,22 @@
+---
+packages:
+  - bind
+  - bind-utils
+  - tar
+
+systemd_service: "named"
+firewall_port: "dns"
+
+bind_user: "named"
+bind_log_file: "/var/log/{{ systemd_service }}/{{ systemd_service }}.log"
+bind_config_file: "named.conf"
+bind_data_dir: "/var/named/data"
+bind_statistics_port: "8053"
+
+# bind exporter variables
+prometheus_user: "prometheus"
+bind_exporter_port: "9153"
+bind_exporter_url: "https://github.com/prometheus-community/bind_exporter/releases/download/v{{ bind_exporter_version }}/bind_exporter-{{ bind_exporter_version }}.linux-{{ arch_map[ansible_facts['architecture']] | default(ansible_facts['architecture']) }}.tar.gz"
+bind_exporter_binary: "bind_exporter"
+bind_exporter_systemd_service: "bind_exporter.service"
+...

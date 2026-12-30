@@ -60,3 +60,4 @@ spec:
             path: /readme.html
             port: 80
           periodSeconds: 5
+...

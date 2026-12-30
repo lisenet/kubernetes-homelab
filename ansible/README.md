@@ -1,23 +1,62 @@
 [[Back to Index Page](../README.md)]
 
-# DEPRECATION NOTICE
+# Ansible
 
-Originally Ansible playbooks (used to deploy Kubernetes cluster) were part of this repository. It has, however, proved challenging to maintain them here because of other roles/playbooks that weren't in the repository (e.g. PXE server deployment, KVM server deployment etc).
+Ansible infrastructure for my homelab.
 
-A decision has therefore been made to move Ansible playbooks from this repository to their own dedicated GitHub repository called [homelab-ansible](https://github.com/lisenet/homelab-ansible).
+## Version Table
 
-Files in this folder are left for references only, and are no longer maintained. Ansible playbooks to configure Kubernetes homelab can be found in [homelab-ansible](https://github.com/lisenet/homelab-ansible) repository.
+Software versions used by this repository:
 
-# Ansible-defined Kubernetes Homelab
+| Package        | Version  |
+| -------------- | -------- |
+| ansible        | 15.1.0   |
+| ansible-core   | 2.22     |
+| ansible-lint   | 26.11.1  |
+| python         | 3.14     |
 
-Ansible playbooks to configure Kubernetes homelab.
+## Install Ansible
+
+This repository uses Python 3.14 on Ansible control node.
+
+Install required packages on Rocky Linux 9:
+
+```bash
+sudo yum install -y python3.14 python3.14-pip
+```
+
+Use `pip` in your selected Python environment to install Ansible package for the current user:
+
+```bash
+TMPDIR="${HOME}/tmp" python3.14 -m pip install --user ansible==15.1.0 ansible-lint==26.11.1 passlib
+```
+
+Configure pre-commit hook to run Ansible lint. Add the following commands to `.git/hooks/pre-commit`:
+
+```bash
+git diff --cached --name-only --diff-filter=ACM | grep -E "ansible/.*\.(yml|yaml)" | while read -r staged_file
+do
+  ansible-lint --config-file ansible/.ansible-lint "${staged_file}"
+done
+```
+
+Make the hook executable:
+
+```bash
+chmod 0755 .git/hooks/pre-commit
+```
 
 ## Passwordless SSH Authentication
 
-Configure passwordless root SSH authentication from some device where Ansible is installed (e.g. your laptop) to all nodes:
+User password for PXE boot Kickstart file is set to `packer`.
+
+Servers built with Kickstart/Packer have root SSH keys pre-configured. If that is not the case, then see below.
+
+Configure passwordless root SSH authentication from the device where Ansible is installed (e.g. `storage1`):
 
 ```bash
-for i in $(seq 1 6);do ssh-copy-id -f -i ./roles/hl.users/files/id_rsa_root.pub root@10.11.1.3${i};done
+ssh-copy-id -f -i ./roles/hl.users/files/id_rsa_root.pub root@10.11.1.31
+ssh-copy-id -f -i ./roles/hl.users/files/id_rsa_root.pub root@10.11.1.32
 ```
 
 ## Set Ansible User Password
@@ -30,18 +69,39 @@ ansible-vault create ./roles/hl.users/defaults/secure.yml
 
 The variable for user password is `user_password`.
 
-## Deploy Kubernetes Cluster
+## Configuration with Ansible
 
-Kubernetes cluster defaults are defined in [`roles/hl.k8s-cluster/defaults/main.yml`](./roles/hl.k8s-cluster/defaults/main.yml).
-
-Run the main playbook:
+### Configure Storage1 PXE Host
 
 ```bash
-ansible-playbook ./playbooks/main-k8s-hosts.yml
+ansible-playbook ./playbooks/configure-host-storage1.yml
 ```
 
-## How to Get Kubernetes Dashboard Token
+### Configure KVM1 Host
 
 ```bash
-kubectl get secret $(kubectl get serviceaccount dashboard -o jsonpath="{.secrets[0].name}") -o jsonpath="{.data.token}"|base64 -d;echo
+ansible-playbook ./playbooks/configure-host-kvm1.yml
 ```
+
+### Configure DNS Hosts
+
+```bash
+ansible-playbook ./playbooks/configure-host-dns1.yml
+ansible-playbook ./playbooks/configure-host-dns2.yml
+```
+
+### Configure Kubernetes Hosts
+
+Prepare Kubernetes hosts for cluster deployment:
+
+```bash
+ansible-playbook ./playbooks/configure-host-k8s.yml
+```
+
+Configure Kubernetes cluster service for the first time:
+
+```bash
+ansible-playbook ./playbooks/configure-service-k8s-kubeadm-cluster.yml
+```
+
+Then proceed to [Terraform section](../terraform/README.md) to configure Kubernetes services.

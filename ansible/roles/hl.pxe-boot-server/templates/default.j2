@@ -1,0 +1,22 @@
+default menu.c32
+prompt 0
+timeout 50
+menu title Homelab PXE Menu
+label Install Rocky 10 | autopart
+  kernel /networkboot/{{ networkboot_directory_rocky10 }}/vmlinuz
+  append initrd=/networkboot/{{ networkboot_directory_rocky10 }}/initrd.img inst.repo=ftp://{{ ansible_facts['default_ipv4']['address'] }}/pub/pxe/{{ networkboot_directory_rocky10 }} inst.ks=ftp://{{ ansible_facts['default_ipv4']['address'] }}/pub/pxe/{{ kickstart_file_rocky10_autopart }}
+label Install Rocky 10 | packer kickstart vda, no swap
+  kernel /networkboot/{{ networkboot_directory_rocky10 }}/vmlinuz
+  append initrd=/networkboot/{{ networkboot_directory_rocky10 }}/initrd.img inst.repo=ftp://{{ ansible_facts['default_ipv4']['address'] }}/pub/pxe/{{ networkboot_directory_rocky10 }} inst.ks=ftp://{{ ansible_facts['default_ipv4']['address'] }}/pub/pxe/{{ kickstart_file_rocky10_packer }}
+label Install Rocky 10 | kvm host kickstart sda, swap
+  kernel /networkboot/{{ networkboot_directory_rocky10 }}/vmlinuz
+  append initrd=/networkboot/{{ networkboot_directory_rocky10 }}/initrd.img inst.repo=ftp://{{ ansible_facts['default_ipv4']['address'] }}/pub/pxe/{{ networkboot_directory_rocky10 }} inst.ks=ftp://{{ ansible_facts['default_ipv4']['address'] }}/pub/pxe/{{ kickstart_file_rocky10_host }}
+label Install Rocky 9  | autopart
+  kernel /networkboot/{{ networkboot_directory_rocky9 }}/vmlinuz
+  append initrd=/networkboot/{{ networkboot_directory_rocky9 }}/initrd.img inst.repo=ftp://{{ ansible_facts['default_ipv4']['address'] }}/pub/pxe/{{ networkboot_directory_rocky9 }} inst.ks=ftp://{{ ansible_facts['default_ipv4']['address'] }}/pub/pxe/{{ kickstart_file_rocky9_autopart }}
+label Install Rocky 9  | packer kickstart vda, no swap
+  kernel /networkboot/{{ networkboot_directory_rocky9 }}/vmlinuz
+  append initrd=/networkboot/{{ networkboot_directory_rocky9 }}/initrd.img inst.repo=ftp://{{ ansible_facts['default_ipv4']['address'] }}/pub/pxe/{{ networkboot_directory_rocky9 }} inst.ks=ftp://{{ ansible_facts['default_ipv4']['address'] }}/pub/pxe/{{ kickstart_file_rocky9_packer }}
+label Install Rocky 9  | kvm host kickstart sda, swap
+  kernel /networkboot/{{ networkboot_directory_rocky9 }}/vmlinuz
+  append initrd=/networkboot/{{ networkboot_directory_rocky9 }}/initrd.img inst.repo=ftp://{{ ansible_facts['default_ipv4']['address'] }}/pub/pxe/{{ networkboot_directory_rocky9 }} inst.ks=ftp://{{ ansible_facts['default_ipv4']['address'] }}/pub/pxe/{{ kickstart_file_rocky9_host }}

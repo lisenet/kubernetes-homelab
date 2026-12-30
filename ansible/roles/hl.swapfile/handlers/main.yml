@@ -1,0 +1,6 @@
+---
+- name: Make swap filesystem
+  ansible.builtin.command: mkswap "{{ swap_file }}"
+  register: mkswap_output
+  changed_when: mkswap_output.rc != 0
+...

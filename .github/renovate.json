@@ -4,7 +4,8 @@
   "branchPrefixOld": "renovate-",
   "ignorePaths": [
     "**/cka/**",
-    "**/ckad/**"
+    "**/ckad/**",
+    "**/cks/**"
   ],
   "prHourlyLimit": 1
 }

@@ -1,0 +1,11 @@
+---
+packages:
+  - newrelic-infra
+
+systemd_service: "newrelic-infra"
+
+newrelic_gpg_key: "https://download.newrelic.com/infrastructure_agent/keys/newrelic_rpm_key_current.gpg"
+
+newrelic_config_file: "newrelic-infra.yml"
+secure_newrelic_license_key: "defined in secure.yml as secure_newrelic_license_key"
+...

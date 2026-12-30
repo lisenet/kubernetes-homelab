@@ -1,0 +1,34 @@
+---
+# helm repo add istio https://blob.istio.io/istio-release/charts
+# helm pull istio/gateway --version 1.32.2 --untar --untardir gateway
+
+name: istio-ingressgateway
+
+autoscaling:
+  minReplicas: 1
+
+resources:
+  limits:
+    cpu: "1"
+    memory: "1Gi"
+  requests:
+    cpu: "10m"
+    memory: "64Mi"
+
+service:
+  type: LoadBalancer
+  loadBalancerIP: "10.11.1.51"
+  ports:
+    # Whatever is listed as the first port in a Service of
+    # type LoadBalancer is picked to be the port used for
+    # health checks. 15021 is Istio readiness port of gateways.
+    - name: status-port
+      port: 15021
+      targetPort: 15021
+    - name: http
+      port: 80
+      targetPort: 8080
+    - name: https
+      port: 443
+      targetPort: 8443
+...

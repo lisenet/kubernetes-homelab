@@ -1,0 +1,344 @@
+---
+replicas: 1
+
+image:
+  pullPolicy: IfNotPresent
+
+grafana.ini:
+  analytics:
+    reporting_enabled: false
+    check_for_updates: false
+    check_for_plugin_updates: false
+    feedback_links_enabled: false
+  auth:
+    disable_login_form: false
+  auth.anonymous:
+    enabled: true
+    org_role: Viewer
+    hide_version: false
+  log:
+    mode: console
+    level: info
+  paths:
+    data: /var/lib/grafana/data
+    logs: /var/log/grafana
+    plugins: /var/lib/grafana/plugins
+    provisioning: /etc/grafana/provisioning
+  security:
+    disable_gravatar: true
+  server:
+    protocol: http
+    http_port: 3000
+    #cert_file: /etc/grafana/certs/tls.crt
+    #cert_key: /etc/grafana/certs/tls.key
+  user:
+    default_theme: dark
+
+plugins:
+  - grafana-piechart-panel
+
+persistence:
+  enabled: false
+
+resources:
+  limits:
+    cpu: 1
+    memory: 2Gi
+  requests:
+    cpu: 10m
+    memory: 256Mi
+
+service:
+  enabled: true
+  type: LoadBalancer
+  loadBalancerIP: "10.11.1.54"
+  port: 80
+  targetPort: 3000
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "3000"
+
+sidecar:
+  dashboards:
+    enabled: true
+    label: grafana_dashboard
+    searchNamespace: monitoring
+
+envFromSecrets:
+  - name: grafana-admin-credentials
+  - name: grafana-iam-cloudwatch
+  - name: influxdb-credentials
+
+# Use an existing secret for the admin user.
+admin:
+  existingSecret: grafana-admin-credentials
+  userKey: GRAFANA_ADMIN_USERNAME
+  passwordKey: GRAFANA_ADMIN_PASSWORD
+
+datasources:
+  cloudwatch.yaml:
+    apiVersion: 1
+    datasources:
+      - access: proxy
+        editable: true
+        isDefault: false
+        orgId: 1
+        version: 1
+        name: CloudWatch
+        type: cloudwatch
+        uid: cloudwatch
+        jsonData:
+          authType: keys
+          defaultRegion: eu-west-1
+        secureJsonData:
+          accessKey: ${GRAFANA_IAM_ACCESS_KEY}
+          secretKey: ${GRAFANA_IAM_SECRET_KEY}
+  prometheus.yaml:
+    apiVersion: 1
+    datasources:
+      - access: proxy
+        editable: true
+        isDefault: true
+        orgId: 1
+        version: 1
+        name: Prometheus
+        type: prometheus
+        uid: prometheus
+        url: http://prometheus-server.monitoring.svc:80
+  loki.yaml:
+    apiVersion: 1
+    datasources:
+      - access: proxy
+        editable: true
+        isDefault: false
+        orgId: 1
+        version: 1
+        name: Loki
+        type: loki
+        uid: loki
+        jsonData:
+          maxLines: 5000
+        url: http://loki.logging.svc:3100
+  pyroscope.yaml:
+    apiVersion: 1
+    datasources:
+      - access: proxy
+        editable: true
+        isDefault: false
+        orgId: 1
+        version: 1
+        name: Pyroscope
+        type: grafana-pyroscope-datasource
+        uid: pyroscope
+        url: http://pyroscope.monitoring.svc:4040
+  tempo.yaml:
+    apiVersion: 1
+    datasources:
+      - access: proxy
+        editable: true
+        isDefault: false
+        orgId: 1
+        version: 1
+        name: Tempo
+        type: tempo
+        uid: tempo
+        url: http://tempo.monitoring.svc:3200
+        jsonData:
+          tracesToLogsV2:
+            customQuery: false
+            datasourceUid: loki
+          tracesToMetrics:
+            datasourceUid: prometheus
+          tracesToProfiles:
+            datasourceUid: pyroscope
+          nodeGraph:
+            enabled: true
+          search:
+            hide: false
+          streamingEnabled:
+            search: false
+  jaeger.yaml:
+    apiVersion: 1
+    datasources:
+      - access: proxy
+        editable: true
+        isDefault: false
+        orgId: 1
+        version: 1
+        name: Jaeger
+        type: jaeger
+        uid: jaeger
+        url: http://jaeger.istio-system.svc:16686/jaeger
+        jsonData:
+          tracesToLogsV2:
+            customQuery: false
+            datasourceUid: loki
+          tracesToMetrics:
+            datasourceUid: prometheus
+          nodeGraph:
+            enabled: true
+  influxdb.yaml:
+    apiVersion: 1
+    datasources:
+      - access: proxy
+        editable: true
+        isDefault: false
+        orgId: 1
+        version: 1
+        name: InfluxDB
+        type: influxdb
+        uid: influxdb
+        url: http://influxdb2.speedtest.svc:80
+        database: speedtest
+        user: ${INFLUXDB_USERNAME}
+        secureJsonData:
+          password: ${INFLUXDB_PASSWORD}
+
+dashboardProviders:
+  dashboardproviders.yaml:
+    apiVersion: 1
+    providers:
+      - name: cloudwatch-aws-billing
+        options:
+          path: /var/lib/grafana/dashboards/cloudwatch-aws-billing
+        orgId: 1
+        type: file
+        disableDeletion: true
+
+      - name: cloudwatch-aws-ec2
+        options:
+          path: /var/lib/grafana/dashboards/cloudwatch-aws-ec2
+        orgId: 1
+        type: file
+        disableDeletion: true
+
+      - name: etcd-summary
+        options:
+          path: /var/lib/grafana/dashboards/etcd-summary
+        orgId: 1
+        type: file
+        disableDeletion: true
+
+      - name: bind-summary
+        options:
+          path: /var/lib/grafana/dashboards/bind-summary
+        orgId: 1
+        type: file
+        disableDeletion: true
+
+      - name: mikrotik-exporter
+        options:
+          path: /var/lib/grafana/dashboards/mikrotik-exporter
+        orgId: 1
+        type: file
+        disableDeletion: true
+
+      - name: x509-cert-summary
+        options:
+          path: /var/lib/grafana/dashboards/x509-cert-summary
+        orgId: 1
+        type: file
+        disableDeletion: true
+
+      - name: pihole-exporter
+        options:
+          path: /var/lib/grafana/dashboards/pihole-exporter
+        orgId: 1
+        type: file
+        disableDeletion: true
+
+      - name: node-exporter-full
+        options:
+          path: /var/lib/grafana/dashboards/node-exporter-full
+        orgId: 1
+        type: file
+        disableDeletion: true
+
+      - name: trivy-operator
+        options:
+          path: /var/lib/grafana/dashboards/trivy-operator
+        orgId: 1
+        type: file
+        disableDeletion: true
+
+      - name: falco
+        options:
+          path: /var/lib/grafana/dashboards/falco
+        orgId: 1
+        type: file
+        disableDeletion: true
+
+      - name: kubernetes-loki-logs
+        options:
+          path: /var/lib/grafana/dashboards/kubernetes-loki-logs
+        orgId: 1
+        type: file
+        disableDeletion: true
+
+      - name: k8s-cluster-monitoring
+        options:
+          path: /var/lib/grafana/dashboards/k8s-cluster-monitoring
+        orgId: 1
+        type: file
+        disableDeletion: true
+
+      - name: speedtest-influxdb
+        options:
+          path: /var/lib/grafana/dashboards/speedtest-influxdb
+        orgId: 1
+        type: file
+        disableDeletion: true
+
+dashboards:
+  cloudwatch-aws-billing:
+    cloudwatch-aws-billing:
+      gnetId: 139
+      revision: 18
+      datasource: CloudWatch
+  cloudwatch-aws-ec2:
+    cloudwatch-aws-ec2:
+      gnetId: 617
+      revision: 5
+      datasource: CloudWatch
+  etcd-summary:
+    etcd-summary:
+      gnetId: 3070
+      revision: 3
+      datasource: Prometheus
+  bind-summary:
+    bind-summary:
+      gnetId: 12309
+      revision: 5
+      datasource: Prometheus
+  x509-cert-summary:
+    x509-cert-summary:
+      gnetId: 13922
+      revision: 4
+      datasource: Prometheus
+  node-exporter-full:
+    node-exporter-full:
+      gnetId: 1860
+      revision: 42
+      datasource: Prometheus
+  trivy-operator:
+    trivy-operator:
+      gnetId: 17813
+      revision: 2
+      datasource: Prometheus
+  falco:
+    falco:
+      gnetId: 17319
+      revision: 8
+      datasource:
+        - name: DS_LOKI
+          value: Loki
+  kubernetes-loki-logs:
+    kubernetes-loki-logs:
+      gnetId: 16976
+      revision: 7
+      datasource:
+        - name: DS_LOKI
+          value: Loki
+        - name: DS_PROMETHEUS
+          value: Prometheus
+...

@@ -1,0 +1,7 @@
+---
+packages:
+  - name
+
+systemd_service: "name"
+firewall_port: "name"
+...
