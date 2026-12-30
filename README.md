@@ -15,15 +15,15 @@ A repository to keep resources and configuration files used with my Kubernetes h
 # Quick Links
 
 1. [Content of the Repository](#content-of-the-repository)
-2. [Homelab Network Diagram](#homelab-network-diagram)
-3. [Network Configuration](#network-configuration)
-4. [Homelab Infrastructure](#homelab-infrastructure)
+2. [Network Configuration](#network-configuration)
+3. [Homelab Infrastructure](#homelab-infrastructure)
     * [Hardware](#hardware)
     * [Guest Provisioning](#guest-provisioning)
     * [Shared NFS Storage](#shared-nfs-storage)
     * [Backup](#backup)
     * [Kubernetes Cluster Configuration](#kubernetes-cluster-configuration)
-5. [Deployment](#deployment)
+    * [Homelab Network Diagram](#homelab-network-diagram)
+4. [Deployment](#deployment)
     * [Packer: Deploy VMs](#packer-deploy-vms)
     * [Ansible: Configure Homelab Servers](#ansible-configure-homelab-servers)
     * [Terraform: Deploy Kubernetes Resources](#terraform-deploy-kubernetes-resources)
@@ -36,10 +36,6 @@ A repository to keep resources and configuration files used with my Kubernetes h
 * [`ckad`](./ckad/README.md) - CKAD study notes.
 * [`packer`](./packer/README.md) - Packer docs.
 * [`terraform`](./terraform/README.md) - configuration files to manage Kubernetes resources with Terraform.
-
-# Homelab Network Diagram
-
-![Homelab Network Diagram](./images/kubernetes-homelab-diagram-single-node.png)
 
 # Network Configuration
 
@@ -120,6 +116,10 @@ Homelab is defined as Infrastructure as Code (IaC). This means that it is rebuil
 | DNS           | CoreDNS    |
 | Load Balancer | MetalLB    |
 | Service Mesh  | Istio      |
+
+## Homelab Network Diagram
+
+![Homelab Network Diagram](./images/kubernetes-homelab-diagram-single-node.png)
 
 # Deployment
 
