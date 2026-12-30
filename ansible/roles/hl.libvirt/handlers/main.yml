@@ -1,0 +1,6 @@
+---
+- name: Restart libvirtd
+  ansible.builtin.service:
+    name: "{{ systemd_service }}"
+    state: restarted
+...

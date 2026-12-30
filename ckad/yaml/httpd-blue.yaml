@@ -20,8 +20,9 @@ spec:
         release: blue
     spec:
       containers:
-      - image: lisenet/httpd-pii-demo:0.2
+      - image: lisenet/httpd-pii-demo:1.0.0
         imagePullPolicy: IfNotPresent
         name: httpd-pii-demo
         ports:
         - containerPort: 80
+...

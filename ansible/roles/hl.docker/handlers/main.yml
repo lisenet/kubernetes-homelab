@@ -1,6 +1,6 @@
 ---
-- name: restart docker
-  service: name=docker state=restarted
-
-- name: start docker
-  service: name=docker state=started
+- name: Restart docker
+  ansible.builtin.service:
+    name: "{{ systemd_service }}"
+    state: restarted
+...

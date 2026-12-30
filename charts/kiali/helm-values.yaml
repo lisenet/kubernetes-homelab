@@ -1,0 +1,52 @@
+---
+# helm pull kiali/kiali-server --version 2.21.0 --untar --untardir kiali
+
+deployment:
+  replicas: 1
+  image_pull_policy: IfNotPresent
+  resources:
+    limits:
+      cpu: 1
+      memory: 1Gi
+    requests:
+      cpu: 10m
+      memory: 64Mi
+  service_type: LoadBalancer
+  service_annotations:
+    metallb.universe.tf/loadBalancerIPs: 10.11.1.56
+
+auth:
+  strategy: "anonymous"
+
+# https://kiali.io/docs/configuration/kialis.kiali.io/
+external_services:
+  grafana:
+    enabled: true
+    is_core: false
+    internal_url: "http://grafana.monitoring.svc"
+    external_url: "http://grafana.hl.test"
+  istio:
+    enabled: true
+    component_status:
+      components:
+        - app_label: istiod
+          namespace: "istio-system"
+          is_core: true
+        - app_label: istio-ingressgateway
+          is_core: true
+          is_proxy: true
+          namespace: istio-ingress
+  prometheus:
+    is_core: true
+    url: "http://prometheus-server.monitoring.svc"
+    health_check_url: "http://prometheus-server.monitoring.svc:/-/ready"
+  tracing:
+    enabled: true
+    is_core: false
+    provider: "jaeger"
+    # Jaeger v1.20+ has separated ports for GRPC(16685) and HTTP(16686) requests.
+    # Make sure to use the appropriate port according to the use_grpc value.
+    use_grpc: true
+    internal_url: "http://jaeger.istio-system:16685/jaeger"
+    external_url: "http://jaeger.hl.test:16686"
+...

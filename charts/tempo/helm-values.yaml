@@ -1,0 +1,35 @@
+---
+replicas: 1
+
+tempo:
+  reportingEnabled: false
+  resources:
+    limits:
+      cpu: 1
+      memory: 2Gi
+    requests:
+      cpu: 10m
+      memory: 64Mi
+  receivers:
+    zipkin:
+      endpoint: 0.0.0.0:9411
+  queryFrontend:
+    search:
+      max_spans_per_span_set: 500
+  metricsGenerator:
+    enabled: true
+    remoteWriteUrl: "http://prometheus-server.monitoring.svc:80/api/v1/write"
+    processor:
+      service_graphs:
+        wait: 10s
+        max_items: 10000
+      span_metrics:
+        enable_target_info: true
+    registry:
+      external_labels:
+        source: tempo
+
+podLabels:
+  app: jaeger
+  sidecar.istio.io/inject: "false"
+...

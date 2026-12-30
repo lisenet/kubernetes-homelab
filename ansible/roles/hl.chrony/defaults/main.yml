@@ -1,0 +1,11 @@
+---
+packages:
+  - chrony
+
+systemd_service: "chronyd"
+firewall_port: "ntp"
+
+chrony_conf_file: "chrony.conf"
+
+chrony_server_address: "10.11.1.2"
+...

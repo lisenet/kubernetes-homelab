@@ -1,5 +1,4 @@
 #!/bin/bash
-# AUTHOR:   Tomas Nevar (tomas@lisenet.com)
 # NAME:     break-kubernetes-cluster.sh
 # VERSION:  1.0
 # DATE:     13/02/2022 (dd/mm/yy)

@@ -1,0 +1,37 @@
+---
+- name: RedHat | Ensure CRB is Enabled on Rocky 9
+  ansible.builtin.command: dnf config-manager --set-enabled crb
+  register: rocky9_crb_output
+  changed_when: rocky9_crb_output.rc != 0
+  when: ansible_facts['distribution_major_version'] == "9"
+
+- name: RedHat | Install Packages
+  ansible.builtin.package:
+    name: "{{ item }}"
+    state: present
+  loop: "{{ packages }}"
+
+- name: RedHat | Install Package perl-JSON-XS (required by inxi)
+  ansible.builtin.dnf:
+    name: perl-JSON-XS
+    enablerepo: crb
+    state: present
+  when:
+    - ansible_facts['distribution_major_version'] == "9"
+    - "'physical_server' in group_names"
+
+- name: RedHat | Install Package inxi
+  ansible.builtin.dnf:
+    name: inxi
+    state: present
+  when:
+    - ansible_facts['distribution_major_version'] == "9"
+    - "'physical_server' in group_names"
+
+- name: RedHat | Print Command to Use inxi
+  ansible.builtin.debug:
+    msg: inxi -Fxxx
+  when:
+    - ansible_facts['distribution_major_version'] == "9"
+    - "'physical_server' in group_names"
+...

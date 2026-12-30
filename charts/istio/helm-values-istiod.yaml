@@ -1,0 +1,49 @@
+---
+# helm repo add istio https://blob.istio.io/istio-release/charts
+# helm pull istio/istiod --version 1.32.2 --untar --untardir istiod
+
+autoscalerEnabled: true
+autoscaleMin: 1
+autoscaleMax: 3
+replicaCount: 1
+rollingMaxSurge: 50%
+rollingMaxUnavailable: 1
+
+resources:
+  limits:
+    cpu: "1"
+    memory: "1Gi"
+  requests:
+    cpu: "10m"
+    memory: "64Mi"
+
+global:
+  istioNamespace: istio-system
+  defaultResources:
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+    requests:
+      cpu: "10m"
+      memory: "16Mi"
+  proxy:
+    # Applies to istio-proxy and istio-init containers.
+    resources:
+      limits:
+        cpu: "1"
+        memory: "1Gi"
+      requests:
+        cpu: "20m"
+        memory: "64Mi"
+    tracer: "zipkin"
+
+telemetry:
+  enabled: true
+
+meshConfig:
+  defaultConfig:
+    tracing:
+      sampling: 100
+      zipkin:
+        address: jaeger.istio-system.svc:9411
+...

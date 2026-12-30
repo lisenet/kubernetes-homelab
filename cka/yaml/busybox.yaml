@@ -11,5 +11,6 @@ spec:
   - command:
     - "sleep"
     - "3600"
-    image: busybox
+    image: busybox:1.38.0
     name: busybox
+...

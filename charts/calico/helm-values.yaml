@@ -1,0 +1,57 @@
+---
+# helm repo add tigera-operator https://docs.tigera.io/calico/charts
+# helm pull calico/tigera-operator --version v3.32.4 --untar --untardir calico
+
+# CustomResourceDefinitions are managed by Terraform.
+manageCRDs: false
+
+installation:
+  enabled: true
+  controlPlaneReplicas: 1
+  calicoNetwork:
+    ipPools:
+      - cidr: 192.168.0.0/16
+  calicoNodeDaemonSet:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: calico-node
+              resources:
+                limits:
+                  cpu: 1
+                  memory: 512Mi
+                requests:
+                  cpu: 50m
+                  memory: 200Mi
+  typhaDeployment:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: calico-typha
+              resources:
+                limits:
+                  cpu: 200m
+                  memory: 512Mi
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+apiServer:
+  enabled: false
+
+goldmane:
+  enabled: false
+
+whisker:
+  enabled: false
+
+# Resources for the tigera/operator pod itself.
+resources:
+  limits:
+    cpu: 1
+    memory: 1Gi
+  requests:
+    cpu: 10m
+    memory: 32Mi
+...

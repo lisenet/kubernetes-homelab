@@ -1,0 +1,31 @@
+---
+# helm repo add metallb https://metallb.github.io/metallb
+# helm pull metallb/metallb --version 0.16.2 --untar --untardir metallb
+
+controller:
+  enabled: true
+  image:
+    pullPolicy: IfNotPresent
+  resources:
+    limits:
+      cpu: 200m
+      memory: 512Mi
+    requests:
+      cpu: 10m
+      memory: 32Mi
+
+speaker:
+  enabled: true
+  image:
+    pullPolicy: IfNotPresent
+  resources:
+    limits:
+      cpu: 200m
+      memory: 512Mi
+    requests:
+      cpu: 10m
+      memory: 64Mi
+
+frrk8s:
+  enabled: false
+...

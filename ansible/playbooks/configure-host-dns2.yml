@@ -1,0 +1,20 @@
+---
+- name: Create Users
+  hosts: dns2
+  remote_user: root
+  gather_facts: true
+  roles:
+    - hl.users
+
+- name: Configure Host
+  hosts: dns2
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../vars/versions.yml
+  roles:
+    - hl.sshd
+    - hl.timezone
+    - hl.node-exporter
+    - hl.pihole-exporter
+...

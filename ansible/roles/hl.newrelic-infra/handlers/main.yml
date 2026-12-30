@@ -1,0 +1,6 @@
+---
+- name: Restart newrelic-infra
+  ansible.builtin.service:
+    name: "{{ systemd_service }}"
+    state: restarted
+...

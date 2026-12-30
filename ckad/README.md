@@ -2,9 +2,8 @@
 
 # Certified Kubernetes Application Developer (CKAD)
 
-Preparation and study material for Certified Kubernetes Application Developer exam v1.30.
+Preparation and study material for Certified Kubernetes Application Developer exam v1.37.
 
-- [Reasoning](#reasoning)
 - [Aliases](#aliases)
 - [Allowed Kubernetes documentation resources](#allowed-kubernetes-documentation-resources)
 - [CKAD Environment](#ckad-environment)
@@ -86,10 +85,6 @@ Preparation and study material for Certified Kubernetes Application Developer ex
         - [Task 23](#task-23)
         - [Solution 23](#solution-23)
 
-## Reasoning
-
-Having passed CKA earlier, it only makes sense to go for CKAD and CKS.
-
 ## Aliases
 
 Keep it simple:
@@ -143,51 +138,48 @@ Do not sit the CKAD exam unless you get the perfect score **and** understand the
 
 ### Provision underlying infrastructure to deploy a Kubernetes cluster
 
-We have a [six-node](../docs/kubernetes-homelab-diagram.png) (three control planes and three worker nodes) Kubernetes homelab cluster running [Rocky Linux](https://www.lisenet.com/2021/migrating-ha-kubernetes-cluster-from-centos-7-to-rocky-linux-8/) already.
-
-For the purpose of our CKAD studies, we will create a new two-node cluster, with one control plane and one worker node, using Ubuntu 20.04 LTS. It makes sense to use a Debian-based distribution here because we have a RHEL-based homelab cluster already.
+We will create a two-node cluster, with one control plane and one worker node, using Ubuntu 26.04 LTS.
 
 Libvirt/KVM nodes:
 
-* srv37-master: 2 vCPUs, 4GB RAM, 16GB disk, 10.11.1.37/24
-* srv38-node: 2 vCPUs, 4GB RAM, 16GB disk, 10.11.1.38/24
+* srv37-control: 2 vCPUs, 4GB RAM, 16GB disk, 10.11.1.37/24
+* srv38-worker: 2 vCPUs, 4GB RAM, 16GB disk, 10.11.1.38/24
 
-Provision a KVM guest for the **control plane** using PXE boot:
+On the `kvm1` server, download the latest Ubuntu server ISO file.
+
+```bash
+curl -o /var/lib/libvirt/images/ubuntu-26.04.1-live-server-amd64.iso \
+  https://releases.ubuntu.com/26.04.1/ubuntu-26.04.1-live-server-amd64.iso
+```
+
+Provision a KVM guest for the **control plane**:
 
 ```bash
 virt-install \
-  --connect qemu+ssh://root@kvm1.hl.test/system \
-  --name srv37-master \
+  --name srv37-control \
   --network bridge=br0,model=virtio,mac=C0:FF:EE:D0:5E:37 \
   --disk path=/var/lib/libvirt/images/srv37.qcow2,size=16 \
-  --pxe \
+  --cdrom /var/lib/libvirt/images/ubuntu-26.04.1-live-server-amd64.iso \
   --ram 4096 \
   --vcpus 2 \
-  --os-type linux \
-  --os-variant ubuntu20.04 \
+  --os-variant ubuntu26.04 \
   --sound none \
   --rng /dev/urandom \
   --virt-type kvm \
   --wait 0
 ```
 
-When asked for an OS, select Ubuntu 20.04 LTS Server option.
-
-![PXE boot menu](../images/homelab-pxe-boot-menu.png)
-
-Provision a KVM guest for the **worker node** using PXE boot:
+Provision a KVM guest for the **worker node**:
 
 ```bash
 virt-install \
-  --connect qemu+ssh://root@kvm1.hl.test/system \
-  --name srv38-node \
+  --name srv38-worker \
   --network bridge=br0,model=virtio,mac=C0:FF:EE:D0:5E:38 \
   --disk path=/var/lib/libvirt/images/srv38.qcow2,size=16 \
-  --pxe \
+  --cdrom /var/lib/libvirt/images/ubuntu-26.04.1-live-server-amd64.iso \
   --ram 4096 \
   --vcpus 2 \
-  --os-type linux \
-  --os-variant ubuntu20.04 \
+  --os-variant ubuntu26.04 \
   --sound none \
   --rng /dev/urandom \
   --virt-type kvm \
@@ -201,7 +193,7 @@ Docs:
 * https://kubernetes.io/docs/setup/production-environment/container-runtimes/
 * https://kubernetes.io/fr/docs/setup/production-environment/tools/kubeadm/create-cluster-kubeadm/#pod-network
 
-We will use `kubeadm` to install a Kubernetes v1.30 cluster.
+We will use `kubeadm` to install a Kubernetes v1.37 cluster.
 
 Install container runtime on all nodes:
 
@@ -262,13 +254,13 @@ Make sure to restart containerd:
 sudo systemctl restart containerd
 ```
 
-Install `kubeadm`, `kubelet` and `kubectl` (v1.30):
+Install `kubeadm`, `kubelet` and `kubectl` (v1.37):
 
 ```bash
 sudo mkdir -p -m 755 /etc/apt/keyrings
-curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.30/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring-1.30.gpg
+curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.37/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring-1.37.gpg
 
-echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring-1.30.gpg] https://pkgs.k8s.io/core:/stable:/v1.30/deb/ /" | sudo tee /etc/apt/sources.list.d/kubernetes-1.30.list
+echo "deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring-1.37.gpg] https://pkgs.k8s.io/core:/stable:/v1.37/deb/ /" | sudo tee /etc/apt/sources.list.d/kubernetes-1.37.list
 
 sudo apt-get update
 sudo apt-get install -y kubelet kubeadm kubectl
@@ -280,14 +272,11 @@ Initialise the **control plane** node. Set pod network CIDR based on the CNI tha
 
 * Calico - `192.168.0.0/16`
 * Flannel - `10.244.0.0/16`
-* Weave Net - `10.32.0.0/12`
 
-We are going to use Calico to support network policies, hence `192.168.0.0/16`.
+We are going to use Calico, hence `192.168.0.0/16`.
 
 ```bash
-sudo kubeadm init \
-  --kubernetes-version "1.30.1" \
-  --pod-network-cidr "192.168.0.0/16"
+sudo kubeadm init --pod-network-cidr "192.168.0.0/16"
 ```
 
 Configure `kubectl` access on the **control plane**:
@@ -305,19 +294,19 @@ kubeadm join 10.11.1.37:6443 --token e3mo9r.tul2hff2tx3ykkj7 \
   --discovery-token-ca-cert-hash sha256:8048cdef7090a3dec68ffe83fc329111a2efb83523ec659e0e9d5d4ebb2d19f7
 ```
 
-Install a pod network to the cluster. To install Calico, run the following:
+Install a Calico pod network to the cluster.
 
 ```bash
-kubectl apply -f kubectl apply -f "https://projectcalico.docs.tigera.io/manifests/calico.yaml"
+kubectl create -f "https://raw.githubusercontent.com/projectcalico/calico/v3.33.1/manifests/calico.yaml"
 ```
 
 Check the cluster to make sure that all nodes are running and ready:
 
 ```bash
-kubectl get nodes
-NAME    STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION      CONTAINER-RUNTIME
-srv37   Ready    control-plane   18h   v1.30.1   10.11.1.37    <none>        Ubuntu 20.04.6 LTS   5.4.0-196-generic   containerd://1.7.22
-srv38   Ready    <none>          18h   v1.30.1   10.11.1.38    <none>        Ubuntu 20.04.6 LTS   5.4.0-196-generic   containerd://1.7.22
+kubectl get nodes -o wide
+NAME    STATUS   ROLES           AGE    VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION             CONTAINER-RUNTIME
+srv37   Ready    control-plane   1d1h   v1.37.1   10.11.1.37    <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.4.3
+srv38   Ready    <none>          1d1h   v1.37.1   10.11.1.38    <none>        Ubuntu 26.04.1 LTS   7.0.0-56-generic (amd64)   containerd://2.4.3
 ```
 
 Now that we have a cluster running, we can start with the exam objectives.
@@ -326,24 +315,32 @@ Now that we have a cluster running, we can start with the exam objectives.
 
 While installation of these tools is not part of the CKAD exam objectives, we are going to need to have them on our system in order to solve tasks.
 
-Use these commands to install Podman on Ubuntu 20.04:
+Use these commands to install Podman on Ubuntu 26.04:
 
 ```bash
-VERSION_ID="20.04"
-echo "deb http://download.opensuse.org/repositories/devel:/kubic:/libcontainers:/stable/xUbuntu_${VERSION_ID}/ /" | sudo tee /etc/apt/sources.list.d/devel:kubic:libcontainers:stable.list
-curl -fsSL https://download.opensuse.org/repositories/devel:kubic:libcontainers:stable/xUbuntu_${VERSION_ID}/Release.key | sudo apt-key add -
-sudo apt-get update
-sudo apt-get install -y podman
+sudo apt update
+sudo apt install -y podman
 ```
 
-Use these commands to install Helm on Ubuntu 20.04:
+Use these commands to install Helm on Ubuntu 26.04:
 
 ```bash
-sudo apt install -y apt-transport-https software-properties-common
-curl -fsSL https://baltocdn.com/helm/signing.asc | sudo apt-key add -
-sudo add-apt-repository -y "deb https://baltocdn.com/helm/stable/debian/ all main"
-sudo apt-get update
-sudo apt-get install -y helm
+HELM_BUILDKITE_APT_KEY_ID="DDF78C3E6EBB2D2CC223C95C62BA89D07698DBC6"
+
+curl -fsSL https://packages.buildkite.com/helm-linux/helm-debian/gpgkey > "${TMPDIR:-/tmp}/helm.asc"
+
+sudo install -m 0644 -Dt /etc/apt/keyrings/ "${TMPDIR:-/tmp}/helm.asc"
+
+sudo tee /etc/apt/sources.list.d/helm-stable-debian.sources > /dev/null <<EOF
+Types: deb
+URIs: https://packages.buildkite.com/helm-linux/helm-debian/any/
+Suites: any
+Components: main
+Signed-By: /etc/apt/keyrings/helm.asc
+EOF
+
+sudo apt update
+sudo apt install -y helm
 ```
 
 ## Application Design and Build
@@ -513,7 +510,7 @@ Docs:
 Create a job template:
 
 ```bash
-kubeclt create job pi --image=perl:5.34.0 \
+kubectl create job pi --image=perl:5.34.0 \
   --dry-run=client -o yaml -n ckad > pi-job.yaml
 ```
 
@@ -555,7 +552,7 @@ pi    2/8           17s        17s   pi           perl:5.34.0    controller-uid=
 #### Task 4
 
 1. Create a `cronjob` called `crondate` in `ckad` namespace.
-2. This job should run image `busybox:1.35` and execute command `date` every 2 minutes.
+2. This job should run image `busybox:1.38` and execute command `date` every 2 minutes.
 3. Set `successfulJobsHistoryLimit` to 5 and `failedJobsHistoryLimit` to 3.
 4. Set `concurrencyPolicy` to `Replace`.
 
@@ -564,7 +561,7 @@ pi    2/8           17s        17s   pi           perl:5.34.0    controller-uid=
 Create a job template:
 
 ```bash
-kubectl create cronjob crondate --image=busybox:1.35 --schedule="*/2 * * * *" \
+kubectl create cronjob crondate --image=busybox:1.38 --schedule="*/2 * * * *" \
   --dry-run=client -o yaml -n ckad -- date > crondate.yaml
 ```
 
@@ -590,7 +587,7 @@ spec:
           containers:
           - command:
             - date
-            image: busybox:1.35
+            image: busybox:1.38
             name: crondate
           restartPolicy: OnFailure
   schedule: '*/2 * * * *'
@@ -607,7 +604,7 @@ Verify:
 ```bash
 kubectl get cronjob -o wide -n ckad
 NAME       SCHEDULE      SUSPEND   ACTIVE   LAST SCHEDULE   AGE   CONTAINERS   IMAGES         SELECTOR
-crondate   */2 * * * *   False     0        19s             83s   crondate     busybox:1.35   <none>
+crondate   */2 * * * *   False     0        19s             83s   crondate     busybox:1.38   <none>
 ```
 
 ### Understand multi-container Pod design patterns (sidecar, init and others)
@@ -618,8 +615,8 @@ Docs: https://kubernetes.io/docs/concepts/workloads/pods/init-containers/
 
 1. Create a pod called `web-multi-container` that has three containers (see below).
 2. A container named `main` running `nginx:alpine` image. This container should expose port `80`.
-3. A sidecar container named `sidecar-updater` running `busybox:1.35` image. The sidecar container run the following command: `["sh","-c","while true; do date | tee /usr/share/nginx/html/index.html; sleep 1; done"]`.
-4. An `initContainer` named `init-health` running `busybox:1.35.0` image. The init container runs the following command: `["sh","-c","echo live > /usr/share/nginx/html/health"]`.
+3. A sidecar container named `sidecar-updater` running `busybox:1.38` image. The sidecar container run the following command: `["sh","-c","while true; do date | tee /usr/share/nginx/html/index.html; sleep 1; done"]`.
+4. An `initContainer` named `init-health` running `busybox:1.38.0` image. The init container runs the following command: `["sh","-c","echo live > /usr/share/nginx/html/health"]`.
 5. All containers inside the pod should mount an `emptyDir` volume named `webroot`, the mount path is `/usr/share/nginx/html`.
 
 #### Solution 5
@@ -654,14 +651,14 @@ spec:
     volumeMounts:
       - mountPath: /usr/share/nginx/html
         name: webroot
-  - image: busybox:1.35
+  - image: busybox:1.38
     name: sidecar-updater
     command: ["sh","-c","while true; do date | tee /usr/share/nginx/html/index.html; sleep 1; done"]
     volumeMounts:
       - mountPath: /usr/share/nginx/html
         name: webroot
   initContainers:
-  - image: busybox:1.35
+  - image: busybox:1.38
     name: init-health
     command: ["sh","-c","echo live > /usr/share/nginx/html/health"]
     volumeMounts:
@@ -914,9 +911,9 @@ Docs: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
 
 #### Task 7: Blue/Green Deployment
 
-1. Create a deployment `httpd-blue` that uses image `lisenet/httpd-pii-demo:0.2` and has these labels: `app=front-end` and `release=blue`. The deployment should run 2 replicas and expose port `80`.
+1. Create a deployment `httpd-blue` that uses image `lisenet/httpd-pii-demo:1.0.0` and has these labels: `app=front-end` and `release=blue`. The deployment should run 2 replicas and expose port `80`.
 2. Create a service `httpd-blue-green` that exposes the deployment `httpd-blue` on port `80`.
-3. Create a deployment `httpd-green` that uses image `lisenet/httpd-pii-demo:0.3` and has these labels: `app=front-end` and `release=green`. The deployment should run 2 replicas and expose port `80`.
+3. Create a deployment `httpd-green` that uses image `lisenet/httpd-pii-demo:1.0.0` and has these labels: `app=front-end` and `release=green`. The deployment should run 2 replicas and expose port `80`.
 4. Update service `httpd-blue-green` configuration to route traffic to deployment `httpd-green`.
 
 #### Solution 7
@@ -924,7 +921,7 @@ Docs: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/
 Create a deployment template:
 
 ```bash
-kubectl create deploy httpd-blue --image="lisenet/httpd-pii-demo:0.2" \
+kubectl create deploy httpd-blue --image="lisenet/httpd-pii-demo:1.0.0" \
   --replicas=2 --port=80 \
   --dry-run=client -o yaml -n ckad > httpd-blue.yaml
 ```
@@ -954,7 +951,7 @@ spec:
         release: blue
     spec:
       containers:
-      - image: lisenet/httpd-pii-demo:0.2
+      - image: lisenet/httpd-pii-demo:1.0.0
         name: httpd-pii-demo
         ports:
         - containerPort: 80
@@ -972,12 +969,11 @@ Expose the deployment:
 kubectl expose deployment httpd-blue --name=httpd-blue-green -n ckad
 ```
 
-Create a new green deployment file by copying the existing blue one, and update the release label as well as container image:
+Create a new green deployment file by copying the existing blue one, and update the release label:
 
 ```bash
 cp httpd-blue.yaml httpd-green.yaml
 sed -i 's/blue/green/g' httpd-green.yaml
-sed -i 's/httpd-pii-demo:0.2/httpd-pii-demo:0.3/g' httpd-green.yaml
 ```
 
 Create the green deployment:
@@ -1157,17 +1153,17 @@ Docs: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#scal
 
 #### Task 9
 
-1. Create a deployment object `nginx-deployment` consisting of 2 pods containing a single `nginx:1.21` container.
+1. Create a deployment object `nginx-deployment` consisting of 2 pods containing a single `nginx:1.29` container.
 2. Increase the deployment size by adding 1 additional pod.
-3. Update deployment container image to `nginx:1.21.0.0`.
+3. Update deployment container image to `nginx:1.30`.
 4. Roll back a broken deployment to the previous version.
 
 #### Solution 9
 
 ```bash
-kubectl create deploy nginx-deployment --image=nginx:1.21 --replicas=2 -n ckad
+kubectl create deploy nginx-deployment --image=nginx:1.29 --replicas=2 -n ckad
 kubectl scale deploy nginx-deployment --replicas=3 -n ckad
-kubectl set image deployment/nginx-deployment nginx=nginx:1.21.1.1 -n ckad
+kubectl set image deployment/nginx-deployment nginx=nginx:1.30 -n ckad
 kubectl rollout history deploy nginx-deployment -n ckad
 kubectl rollout undo deploy nginx-deployment -n ckad
 ```
@@ -1194,7 +1190,7 @@ spec:
         app: nginx-deployment
     spec:
       containers:
-      - image: nginx:1.21
+      - image: nginx:1.29
         name: nginx
 ```
 
@@ -1220,7 +1216,7 @@ spec:
         app: nginx-deployment
     spec:
       containers:
-      - image: nginx:1.21.1.1
+      - image: nginx:1.30
         name: nginx
 ```
 
@@ -1268,7 +1264,7 @@ helm install prometheus \
 Verify:
 
 ```bash
-helm ls -aA
+helm ls -A
 NAME      	NAMESPACE 	REVISION	UPDATED                                	STATUS  	CHART            	APP VERSION
 prometheus	monitoring	1       	2023-03-01 20:29:45.061483758 +0000 UTC	deployed	prometheus-19.0.0	v2.40.5 
 ```
@@ -1277,7 +1273,7 @@ Find out what application version comes with Helm chart `19.0.0`:
 
 ```bash
 helm search repo prometheus-community/prometheus --version 19.0.0
-NAME                           	CHART VERSION	APP VERSION	DESCRIPTION                                       
+NAME                           	CHART VERSION	APP VERSION	DESCRIPTION
 prometheus-community/prometheus	19.0.0       	v2.40.5    	Prometheus is a monitoring system and time seri...
 ```
 
@@ -1285,6 +1281,8 @@ List all releases and search for application version `2.41.0`:
 
 ```bash
 helm search repo prometheus-community/prometheus -l | grep 2.41.0
+prometheus-community/prometheus                   	20.0.1       	v2.41.0    	Prometheus is a monitoring system and time seri...
+prometheus-community/prometheus                   	20.0.0       	v2.41.0    	Prometheus is a monitoring system and time seri...
 prometheus-community/prometheus                   	19.7.2       	v2.41.0    	Prometheus is a monitoring system and time seri...
 prometheus-community/prometheus                   	19.7.1       	v2.41.0    	Prometheus is a monitoring system and time seri...
 prometheus-community/prometheus                   	19.6.1       	v2.41.0    	Prometheus is a monitoring system and time seri...
@@ -1308,7 +1306,7 @@ helm upgrade --install \
   prometheus \
   prometheus-community/prometheus \
   --namespace monitoring \
-  --version 19.7.2 \
+  --version 20.0.1 \
   --set retention=1h \
   --set server.persistentVolume.enabled=false \
   --set alertmanager.enabled=false
@@ -1317,9 +1315,9 @@ helm upgrade --install \
 Verify:
 
 ```bash
-helm ls -aA
+helm ls -A
 NAME      	NAMESPACE 	REVISION	UPDATED                               	STATUS  	CHART            	APP VERSION
-prometheus	monitoring	2       	2023-03-01 20:31:28.52568917 +0000 UTC	deployed	prometheus-19.7.2	v2.41.0 
+prometheus	monitoring	2       	2023-03-01 20:31:28.52568917 +0000 UTC	deployed	prometheus-20.0.1	v2.41.0 
 ```
 
 Delete `prometheus` release:
@@ -1328,10 +1326,10 @@ Delete `prometheus` release:
 helm -n monitoring uninstall prometheus
 ```
 
-Note: if you somehowmanage to break your release, then by default, releases in pending-upgrade state won't be listed. However, you can show all to find and delete the broken one:
+Note: if you somehow manage to break your release, then by default, releases in pending-upgrade state won't be listed. However, you can show all to find and delete the broken one:
 
 ```bash
-helm ls -a
+helm ls -A --failed
 ```
 
 ## Application Observability and Maintenance
@@ -1825,7 +1823,7 @@ spec:
   protocol = http
   http_port = 3000
 ```
-2. Create a pod `grafana` that uses `grafana/grafana:9.3.1` image.
+2. Create a pod `grafana` that uses `grafana/grafana:13.4.0` image.
 3. Mount the configmap to the pod using `/etc/grafana/grafana.ini` as a `mountPath` and `grafana.ini` as a `subPath`.
 
 #### Solution 17
@@ -1843,7 +1841,7 @@ EOF
 ```bash
 kubectl create configmap grafana-ini --from-file=grafana.ini -n ckad
 
-kubectl run grafana --image=grafana/grafana:9.3.1 \
+kubectl run grafana --image=grafana/grafana:13.4.0 \
   --dry-run=client -o yaml -n ckad > grafana.yaml
 ```
 
@@ -1860,7 +1858,7 @@ metadata:
   namespace: ckad
 spec:
   containers:
-  - image: grafana/grafana:9.3.1
+  - image: grafana/grafana:13.4.0
     name: grafana
     volumeMounts:
       - name: grafana-config
@@ -1909,7 +1907,7 @@ metadata:
   namespace: ckad
 spec:
   containers:
-  - image: grafana/grafana:9.3.1
+  - image: grafana/grafana:13.4.0
     name: grafana
     volumeMounts:
       - name: grafana-config
@@ -1998,8 +1996,8 @@ kubectl apply -f mysql-pod-secret.yaml
 ```bash
 kubectl exec mysql-pod-secret -n ckad -- env | grep ^MYSQL
 MYSQL_MAJOR=5.7
-MYSQL_VERSION=5.7.41-1.el7
-MYSQL_SHELL_VERSION=8.0.32-1.el7
+MYSQL_VERSION=5.7.44-1.el7
+MYSQL_SHELL_VERSION=8.0.35-1.el7
 MYSQL_USER=dbadmin
 MYSQL_PASSWORD=Mysql5.7UserPassword
 MYSQL_ROOT_PASSWORD=Mysql5.7RootPassword
@@ -2061,7 +2059,7 @@ Docs:
 1. Create a new service account `pod-sa`.
 2. Create a cluster role `pod-clusterrole` that grants permissions `get,list,watch` to resources `pods,nodes` to API group `metrics.k8s.io`.
 3. Grant the service account access to the cluster by creating a cluster role binding `pod-role-binding`.
-4. Create a pod called `pod-use-sa` that uses the service account `pod-sa` and image `nginx:1.21`.
+4. Create a pod called `pod-use-sa` that uses the service account `pod-sa` and image `nginx:1.30`.
 
 #### Solution 19
 
@@ -2090,7 +2088,7 @@ kubectl create clusterrolebinding pod-role-binding \
 Create a pod definition file:
 
 ```bash
-kubeclt run pod-use-sa --image=nginx:1.21 \
+kubeclt run pod-use-sa --image=nginx:1.30 \
   --dry-run=client -o yaml -n ckad > pod-use-sa.yaml
 ```
 
@@ -2109,7 +2107,7 @@ spec:
   serviceAccount: pod-sa
   serviceAccountName: pod-sa
   containers:
-  - image: nginx:1.21
+  - image: nginx:1.30
     name: pod-use-sa
 ```
 
@@ -2175,7 +2173,7 @@ spec:
   serviceAccount: pod-sa
   serviceAccountName: pod-sa
   containers:
-  - image: nginx:1.21
+  - image: nginx:1.30
     name: pod-use-sa
 ```
 
@@ -2185,7 +2183,7 @@ Docs: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
 
 #### Task 20
 
-1. Create a new pod called `unprivileged` that uses image `busybox:1.35` and runs command `sleep 1800`.
+1. Create a new pod called `unprivileged` that uses image `busybox:1.38` and runs command `sleep 1800`.
 2. Set `allowPrivilegeEscalation: false` and `privileged: false` for the security context on container level.
 3. The pod should run as UID `1111`. The container should run as UID `2222`.
 4. Add `SYS_TIME` capabilities to the container.
@@ -2195,7 +2193,7 @@ Docs: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
 Create a pod template:
 
 ```bash
-kubectl run unprivileged --image=busybox:1.35 \
+kubectl run unprivileged --image=busybox:1.38 \
   --dry-run=client -o yaml -n ckad -- sleep 1800 > unprivileged.yaml
 ```
 
@@ -2219,7 +2217,7 @@ spec:
   - args:
     - sleep
     - "1800"
-    image: busybox:1.35
+    image: busybox:1.38
     name: unprivileged
     securityContext:
       allowPrivilegeEscalation: false
@@ -2244,8 +2242,8 @@ Docs: https://kubernetes.io/docs/concepts/services-networking/network-policies/
 
 #### Task 21
 
-1. Create a pod `httpd-netpol-blue` that uses image `lisenet/httpd-pii-demo:0.2` and has a label of `app=blue`.
-2. Create a pod `httpd-netpol-green` that uses image `lisenet/httpd-pii-demo:0.3` and has a label of `app=green`.
+1. Create a pod `httpd-netpol-blue` that uses image `lisenet/httpd-pii-demo:1.0.0` and has a label of `app=blue`.
+2. Create a pod `httpd-netpol-green` that uses image `lisenet/httpd-pii-demo:1.0.0` and has a label of `app=green`.
 3. Create a pod `curl-netpol` that uses image `curlimages/curl:7.87.0` and has a label of `app=admin`. The pod should run the following command `sleep 1800`.
 4. Create a `NetworkPolicy` called `netpol-blue-green`.
 5. The policy should allow the `busybox` pod only to:
@@ -2259,8 +2257,8 @@ After implementation, connections from `busybox` pod to `httpd-netpol-green` pod
 Create pods:
 
 ```bash
-kubectl run httpd-netpol-blue --image="lisenet/httpd-pii-demo:0.2" --labels=app=blue -n ckad
-kubectl run httpd-netpol-green --image="lisenet/httpd-pii-demo:0.3" --labels=app=green -n ckad
+kubectl run httpd-netpol-blue --image="lisenet/httpd-pii-demo:1.0.0" --labels=app=blue -n ckad
+kubectl run httpd-netpol-green --image="lisenet/httpd-pii-demo:1.0.0" --labels=app=green -n ckad
 kubectl run curl-netpol --image="curlimages/curl:7.87.0" --labels=app=admin -n ckad -- sleep 1800
 ```
 
@@ -2370,7 +2368,7 @@ metadata:
   namespace: ckad
 spec:
   containers:
-  - image: lisenet/httpd-pii-demo:0.2
+  - image: lisenet/httpd-pii-demo:1.0.0
     name: httpd-netpol-blue
 ---
 apiVersion: v1
@@ -2382,7 +2380,7 @@ metadata:
   namespace: ckad
 spec:
   containers:
-  - image: lisenet/httpd-pii-demo:0.3
+  - image: lisenet/httpd-pii-demo:1.0.0
     name: httpd-netpol-green
 ---
 apiVersion: v1
@@ -2483,8 +2481,8 @@ Note: you must have an Ingress controller to satisfy an Ingress. Only creating a
 
 #### Task 23
 
-1. Create a deployment object `httpd-pii-demo-blue` containing a single `lisenet/httpd-pii-demo:0.2` container and expose its port `80` through a type `LoadBalancer` service.
-2. Create a deployment object `httpd-pii-demo-green` containing a single `lisenet/httpd-pii-demo:0.3` container and expose its port `80` through a type `LoadBalancer` service.
+1. Create a deployment object `httpd-pii-demo-blue` containing a single `lisenet/httpd-pii-demo:1.0.0` container and expose its port `80` through a type `LoadBalancer` service.
+2. Create a deployment object `httpd-pii-demo-green` containing a single `lisenet/httpd-pii-demo:1.0.0` container and expose its port `80` through a type `LoadBalancer` service.
 3. Deploy `ingress-nginx` controller.
 4. Create the ingress resource `ingress-blue-green` to make the applications available at `/blue` and `/green` on the `Ingress` service.
 
@@ -2493,10 +2491,10 @@ Note: you must have an Ingress controller to satisfy an Ingress. Only creating a
 Create and expose deployments:
 
 ```bash
-kubectl create deploy httpd-pii-demo-blue --image="lisenet/httpd-pii-demo:0.2" -n ckad
+kubectl create deploy httpd-pii-demo-blue --image="lisenet/httpd-pii-demo:1.0.0" -n ckad
 kubectl expose deploy/httpd-pii-demo-blue --port=80 --target-port=80 --type=LoadBalancer -n ckad
 
-kubectl create deploy httpd-pii-demo-green --image="lisenet/httpd-pii-demo:0.3" -n ckad
+kubectl create deploy httpd-pii-demo-green --image="lisenet/httpd-pii-demo:1.0.0" -n ckad
 kubectl expose deploy/httpd-pii-demo-green --port=80 --target-port=80 --type=LoadBalancer -n ckad
 ```
 

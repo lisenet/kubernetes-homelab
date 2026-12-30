@@ -28,7 +28,7 @@ metadata:
   namespace: ckad
 spec:
   containers:
-  - image: lisenet/httpd-pii-demo:0.2
+  - image: lisenet/httpd-pii-demo:1.0.0
     imagePullPolicy: IfNotPresent
     name: httpd-netpol-blue
 ---
@@ -41,7 +41,7 @@ metadata:
   namespace: ckad
 spec:
   containers:
-  - image: lisenet/httpd-pii-demo:0.3
+  - image: lisenet/httpd-pii-demo:1.0.0
     imagePullPolicy: IfNotPresent
     name: httpd-netpol-green
 ---
@@ -60,3 +60,4 @@ spec:
     image: curlimages/curl:7.87.0
     imagePullPolicy: IfNotPresent
     name: curl-netpol
+...

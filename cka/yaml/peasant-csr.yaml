@@ -7,3 +7,4 @@ spec:
   signerName: kubernetes.io/kube-apiserver-client
   usages:
   - client auth
+...

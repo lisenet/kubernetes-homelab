@@ -1,4 +1,4 @@
-# As a certified Kubernetes application developer, you 
+# As a certified Kubernetes application developer, you
 # should be able to define and build container images.
 
 # Use base image

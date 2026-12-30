@@ -1,0 +1,30 @@
+---
+replicaCount: 1
+
+image:
+  pullPolicy: IfNotPresent
+
+config:
+  inCluster: true
+  inClusterContextName: "kubernetes-homelab"
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 50Mi
+  limits:
+    cpu: 250m
+    memory: 400Mi
+
+service:
+  type: LoadBalancer
+  loadBalancerIP: "10.11.1.57"
+
+serviceAccount:
+  create: true
+  name: "headlamp-admin"
+
+clusterRoleBinding:
+  create: true
+  clusterRoleName: cluster-admin
+...

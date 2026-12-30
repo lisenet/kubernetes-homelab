@@ -1,0 +1,10 @@
+---
+- name: Set up Kubernetes Cluster with kubeadm
+  hosts: k8s
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../vars/versions.yml
+  roles:
+    - hl.k8s-kubeadm-cluster
+...

@@ -1,0 +1,34 @@
+---
+- name: RedHat | Include Secure Vars
+  ansible.builtin.include_vars:
+    file: ../defaults/secure.yml
+
+- name: RedHat | Install Packages
+  ansible.builtin.package:
+    name: "{{ item }}"
+    state: present
+  loop: "{{ packages }}"
+
+- name: RedHat | Enable Service in Firewalld {{ firewall_port }}
+  ansible.posix.firewalld:
+    immediate: true
+    service: "{{ firewall_port }}"
+    permanent: true
+    state: enabled
+
+- name: RedHat | Copy {{ dhcpd_config_file }}
+  ansible.builtin.template:
+    src: "{{ dhcpd_config_file }}.j2"
+    dest: "/etc/dhcp/{{ dhcpd_config_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Restart dhcpd
+
+- name: RedHat | Start and Enable Service {{ systemd_service }}
+  ansible.builtin.service:
+    name: "{{ systemd_service }}"
+    state: started
+    enabled: true
+...

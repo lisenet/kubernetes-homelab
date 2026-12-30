@@ -1,3 +1,10 @@
+---
 users:
   - name: ansible
-    password: "defined in secure.yml as user_password"
+    password: "defined in secure.yml as secure_user_password"
+  - name: tom
+    password: "defined in secure.yml as secure_user_password"
+
+sudo_group_redhat: "wheel"
+sudo_group_debian: "sudo"
+...

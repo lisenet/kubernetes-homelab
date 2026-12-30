@@ -1,0 +1,25 @@
+---
+- name: Create Users
+  hosts: k8s
+  remote_user: root
+  gather_facts: true
+  roles:
+    - hl.users
+
+- name: Configure Host
+  hosts: k8s
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../vars/versions.yml
+  roles:
+    - hl.sshd
+    - hl.resolvconf
+    - hl.timezone
+    - hl.common
+    - hl.hardening
+    - hl.node-exporter
+    - hl.containerd
+    - hl.k8s
+    - hl.newrelic-infra
+...

@@ -8,12 +8,12 @@ metadata:
   namespace: cka
 spec:
   containers:
-  - image: lisenet/httpd-pii-demo:0.2
+  - image: lisenet/httpd-pii-demo:1.0.0
     name: blue
   - image: lisenet/httpd-healthcheck:1.0.0
     name: healthcheck
   initContainers:
   - name: busybox
-    image: busybox:1.35.0
+    image: busybox:1.38.0
     command: ['sh', '-c', 'echo FIRSH']
 ...

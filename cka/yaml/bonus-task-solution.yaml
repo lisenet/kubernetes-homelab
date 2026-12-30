@@ -62,7 +62,7 @@ spec:
           claimName: pvc-mysql
       initContainers:
         - name: fix-permissions
-          image: busybox:1.35
+          image: busybox:1.38.0
           command: ["sh", "-c", "chown -R 65534:65534 /var/lib/mysql"]
           securityContext:
             runAsUser: 0
@@ -202,3 +202,4 @@ spec:
   - to:
     - ipBlock:
         cidr: 10.0.0.0/8
+...

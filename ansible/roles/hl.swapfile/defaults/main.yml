@@ -1,0 +1,6 @@
+---
+# Swap size is in MB.
+swap_size: "1024"
+sysctl_swappiness: "10"
+swap_file: "/swapfile"
+...

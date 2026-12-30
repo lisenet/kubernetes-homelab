@@ -1,0 +1,82 @@
+---
+- name: Linux | Include Secure Vars
+  ansible.builtin.include_vars:
+    file: ../defaults/secure.yml
+
+- name: Linux | Create Users
+  remote_user: root
+  when: ansible_facts['os_family'] == 'RedHat'
+  block:
+    - name: Linux | Create Users
+      ansible.builtin.user:
+        state: present
+        name: "{{ item.name }}"
+        groups: "{{ sudo_group_redhat }}"
+        shell: "/bin/bash"
+        password: "{{ secure_user_password | password_hash('sha512') }}"
+        update_password: always
+      loop: "{{ users }}"
+      no_log: true
+
+    - name: Linux | Configure sudo Rules
+      ansible.builtin.lineinfile:
+        state: present
+        path: "/etc/sudoers"
+        regexp: "^%{{ sudo_group_redhat }}"
+        line: "%{{ sudo_group_redhat }} ALL=(ALL) NOPASSWD: ALL"
+        validate: "/usr/sbin/visudo -cf %s"
+
+- name: Linux | Create Users
+  remote_user: root
+  when: ansible_facts['os_family'] == 'Debian'
+  block:
+    - name: Linux | Create Users
+      ansible.builtin.user:
+        state: present
+        name: "{{ item.name }}"
+        groups: "{{ sudo_group_debian }}"
+        shell: "/bin/bash"
+        password: "{{ secure_user_password | password_hash('sha512') }}"
+        update_password: always
+      loop: "{{ users }}"
+      no_log: true
+
+    - name: Linux | Configure sudo Rules
+      ansible.builtin.lineinfile:
+        state: present
+        path: "/etc/sudoers"
+        regexp: "^%{{ sudo_group_debian }}"
+        line: "%{{ sudo_group_debian }} ALL=(ALL) NOPASSWD: ALL"
+        validate: "/usr/sbin/visudo -cf %s"
+
+- name: Linux | Set root User Password
+  ansible.builtin.user:
+    state: present
+    name: root
+    password: "{{ secure_user_password | password_hash('sha512') }}"
+    update_password: always
+
+- name: Linux | Create Authorised Keys
+  remote_user: root
+  ansible.posix.authorized_key:
+    state: present
+    user: "{{ item.name }}"
+    key: "{{ lookup('file', 'files/id_rsa_' + item.name + '.pub') }}"
+  loop: "{{ users }}"
+
+- name: Linux | Create Authorised Keys for root
+  remote_user: root
+  ansible.posix.authorized_key:
+    state: present
+    user: root
+    key: "{{ lookup('file', 'files/id_rsa_' + 'root' + '.pub') }}"
+
+- name: Linux | Allow the ansible User to Run Any Commands
+  community.general.sudoers:
+    name: 10_ansible
+    state: present
+    user: ansible
+    runas: root
+    nopassword: true
+    commands: ALL
+...

@@ -1,0 +1,16 @@
+---
+prerequisites_packages:
+  - yum-utils
+
+packages:
+  - containerd.io
+
+systemd_service: "containerd"
+
+docker_gpg_key_redhat: "https://download.docker.com/linux/centos/gpg"
+docker_repository_redhat: "https://download.docker.com/linux/centos/$releasever/$basearch/stable"
+
+sysctl_config:
+  - name: net.ipv4.ip_forward
+    value: 1
+...

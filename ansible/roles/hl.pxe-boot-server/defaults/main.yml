@@ -1,0 +1,72 @@
+---
+packages:
+  - tftp-server
+  - syslinux
+  - vsftpd
+  - nginx
+  - rsync
+
+systemd_services:
+  - tftp
+  - vsftpd
+  - nginx
+
+firewall_ports:
+  - tftp
+  - ftp
+  - http
+
+pasv_ftp_min_port: "60000"
+pasv_ftp_max_port: "60029"
+
+vsftpd_config_file: "vsftpd.conf"
+nginx_config_file: "nginx.conf"
+
+tftp_directory: "/var/lib/tftpboot"
+ftp_directory: "/var/ftp/pub"
+nginx_directory: "/var/www/html"
+
+kickstart_file_rocky10_autopart: "rocky10-autopart-ks.cfg"
+kickstart_file_rocky10_host: "rocky10-host-ks.cfg"
+kickstart_file_rocky10_packer: "rocky10-packer-ks.cfg"
+kickstart_file_rocky9_autopart: "rocky9-autopart-ks.cfg"
+kickstart_file_rocky9_host: "rocky9-host-ks.cfg"
+kickstart_file_rocky9_packer: "rocky9-packer-ks.cfg"
+
+networkboot_directory_rocky10: "Rocky10"
+networkboot_directory_rocky9: "Rocky9"
+
+# Booleans to control whether media should be downloaded.
+download_pxe_boot_media: true
+download_packer_media: true
+
+# These are used for PXE boot.
+pxe_boot_media:
+  - name: "rocky10"
+    iso_url: "https://download.rockylinux.org/pub/rocky/10/isos/x86_64/Rocky-10.2-x86_64-dvd1.iso"
+    iso_sha256: "16ca9c96cdb221ba6e1f68579f21bd69fd8da81c6a921d9068949796f91c8feb"
+    source_directory: "{{ ftp_directory }}/pxe/{{ networkboot_directory_rocky10 }}/"
+    netboot_directory: "{{ tftp_directory }}/networkboot/{{ networkboot_directory_rocky10 }}/"
+    setype: "public_content_t"
+    mounted_src: "/mnt/images/pxeboot"
+    pxeboot_files:
+      - initrd.img
+      - vmlinuz
+  - name: "rocky9"
+    iso_url: "https://download.rockylinux.org/pub/rocky/9/isos/x86_64/Rocky-9.9-x86_64-dvd.iso"
+    iso_sha256: "ace30c575470160d8f6bad42e751bde492d117034da63d4ec55c9b9f04da9263"
+    source_directory: "{{ ftp_directory }}/pxe/{{ networkboot_directory_rocky9 }}/"
+    netboot_directory: "{{ tftp_directory }}/networkboot/{{ networkboot_directory_rocky9 }}/"
+    setype: "public_content_t"
+    mounted_src: "/mnt/images/pxeboot"
+    pxeboot_files:
+      - initrd.img
+      - vmlinuz
+
+# These are used for Packer.
+packer_media:
+  - iso_url: "https://download.rockylinux.org/pub/rocky/10/isos/x86_64/Rocky-10.2-x86_64-boot.iso"
+    iso_sha256: "bf3a75907948563d0c11f3d1b8546ee9216e18a3ea2dc0a67eb4c45452e210f9"
+  - iso_url: "https://download.rockylinux.org/pub/rocky/9/isos/x86_64/Rocky-9.9-x86_64-boot.iso"
+    iso_sha256: "2fda244142dcf746dcbfb476acd66f3ca757081edfa560f907c125142c47617c"
+...

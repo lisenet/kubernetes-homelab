@@ -1,31 +1,46 @@
 ---
-## Default variables for the role. These variables have the lowest
-## priority of any variables available, and can be easily overridden 
-## by any other variable, including inventory variables.
-
-password_minlen_login_defs: "12"
+password_minlen_login_defs: "16"
 password_mindays_login_defs: "1"
 accounts_tmout: "3600"
 accounts_fail_delay: "1"
 accounts_max_concurrent_login_sessions: "10"
-history_file_size: "5000"
+history_file_size: "20000"
+auth_root_ttys: ["console", "tty1", "tty2", "tty3", "tty4", "tty5", "tty6"]
+proc_mnt_options: "rw,nodev,nosuid,noexec,relatime,hidepid=2"
 
-packages_to_remove_redhat:
-  - alsa-*
-  - ivtv-*
+packages_to_remove:
   - iwl*firmware
-  - aic94xx-firmware
-  
+  - microcode_ctl
+
+services_to_disable:
+  - kdump
+
 modules_to_disable:
   - appletalk
-  - dccp
-  - sctp
-  - rds
-  - tipc
   - bluetooth
-  - usb-storage
+  - bnep
+  - btusb
   - cramfs
+  - dccp
+  - esp4
+  - esp6
   - freevxfs
-  - jffs2
   - hfsplus
-  - squashfs
+  - jffs2
+  - net-pf-31
+  - rds
+  - rxrpc
+  - sctp
+  - tipc
+  - usb-storage
+
+malware_scanners_to_install:
+  - clamav
+
+limits_user_hard_nproc: "16384"
+limits_root_hard_nproc: "16384"
+limits_user_hard_nofile: "65536"
+limits_root_hard_nofile: "65536"
+limits_user_hard_fsize: "67108864"
+limits_root_hard_fsize: "67108864"
+...

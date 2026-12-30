@@ -27,3 +27,4 @@ spec:
       - name: pvc-httpd-persistent
         persistentVolumeClaim:
           claimName: pvc-httpd-webroot
+...

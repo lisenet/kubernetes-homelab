@@ -1,0 +1,59 @@
+---
+- name: RedHat | Install Packages
+  ansible.builtin.package:
+    name: "{{ item }}"
+    state: present
+  loop: "{{ packages }}"
+
+- name: RedHat | Enable Service in Firewalld {{ firewall_port }}
+  ansible.posix.firewalld:
+    immediate: true
+    service: "{{ firewall_port }}"
+    permanent: true
+    state: enabled
+
+- name: RedHat | Start and Enable Service {{ systemd_service }}
+  ansible.builtin.service:
+    name: "{{ systemd_service }}"
+    state: started
+    enabled: true
+
+- name: RedHat | Check NFS Ports 2049
+  ansible.builtin.wait_for:
+    host: "{{ ansible_facts['fqdn'] }}"
+    port: "2049"
+    timeout: 2
+  ignore_errors: true
+  register: ignore_errors_register
+
+- name: RedHat | Create Public NFS Share Directory
+  ansible.builtin.file:
+    path: "{{ nfs_dir }}"
+    state: directory
+    owner: "nobody"
+    group: "nobody"
+    setype: "public_content_rw_t"
+    mode: "0755"
+
+- name: RedHat | Create NFS Directories for K8s Persistent Volumes
+  ansible.builtin.file:
+    path: "{{ nfs_dir }}/{{ item }}"
+    state: directory
+    owner: "nobody"
+    group: "nobody"
+    setype: "public_content_rw_t"
+    mode: "0755"
+  loop: "{{ nfs_pv_dir }}"
+
+- name: RedHat | Configure NFS Exports
+  ansible.builtin.template:
+    src: "exports.j2"
+    dest: "/etc/exports"
+    owner: "root"
+    group: "root"
+    mode: "0644"
+
+- name: RedHat | Reload NFS Exports
+  ansible.builtin.command: exportfs -rav
+  changed_when: false
+...

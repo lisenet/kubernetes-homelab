@@ -1,0 +1,10 @@
+---
+- name: Configure Hardening
+  hosts: dns1,kvm1,k8s,storage1
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../vars/versions.yml
+  roles:
+    - hl.hardening
+...

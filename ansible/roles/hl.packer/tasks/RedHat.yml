@@ -1,0 +1,67 @@
+---
+- name: RedHat | Import Hashicorp GPG Key from a URL
+  ansible.builtin.rpm_key:
+    state: present
+    key: "{{ item }}"
+  loop: "{{ hashicorp_gpg_key }}"
+
+- name: RedHat | Add Hashicorp Repository
+  ansible.builtin.yum_repository:
+    name: hashicorp-stable
+    description: "Hashicorp Stable"
+    file: hashicorp
+    baseurl: "https://rpm.releases.hashicorp.com/RHEL/$releasever/$basearch/stable"
+    gpgkey: "https://rpm.releases.hashicorp.com/gpg"
+    gpgcheck: yes
+    enabled: yes
+
+- name: RedHat | Install Packages
+  ansible.builtin.package:
+    name: "{{ item }}"
+    state: present
+  loop: "{{ packages }}"
+
+- name: RedHat | Create Symlink for Packer in /usr/local/bin
+  ansible.builtin.file:
+    src: /usr/bin/packer
+    dest: /usr/local/bin/packer
+    state: link
+    force: true
+
+- name: RedHat | Create {{ packer_user_dir }}
+  ansible.builtin.file:
+    name: "{{ packer_user_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: RedHat | Copy Packer Files to {{ packer_user_dir }}
+  ansible.builtin.copy:
+    src: "files/{{ item }}"
+    dest: "{{ packer_user_dir }}/{{ item }}"
+    owner: "0"
+    group: "0"
+    mode: "0644"
+  loop:
+    - "config.pkr.hcl"
+    - "rocky9.json"
+
+- name: RedHat | Create {{ packer_http_dir }}
+  ansible.builtin.file:
+    name: "{{ packer_http_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: RedHat | Copy Kickstart Config to {{ packer_http_dir }}
+  ansible.builtin.copy:
+    src: "files/{{ item }}"
+    dest: "{{ packer_http_dir }}/{{ item }}"
+    owner: "0"
+    group: "0"
+    mode: "0644"
+  loop:
+    - "rocky9-packer-ks.cfg"
+...

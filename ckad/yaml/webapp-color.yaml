@@ -28,3 +28,4 @@ spec:
             name: webapp-color
             # Specify the key associated with the value
             key: color
+...

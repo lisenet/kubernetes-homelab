@@ -1,0 +1,10 @@
+---
+hashicorp_gpg_key:
+  - https://rpm.releases.hashicorp.com/gpg
+
+packages:
+  - packer
+
+packer_user_dir: "/opt/packer"
+packer_http_dir: "{{ packer_user_dir }}/http"
+...

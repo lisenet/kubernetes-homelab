@@ -1,0 +1,343 @@
+---
+# helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+# helm pull prometheus-community/prometheus --version 31.3.1 --untar --untardir prometheus
+
+server:
+  replicaCount: 1
+  priorityClassName: "system-cluster-critical"
+  extraFlags:
+    - web.enable-lifecycle
+  global:
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    evaluation_interval: 1m
+    external_labels:
+      cluster_id: kubernetes-homelab
+  persistentVolume:
+    enabled: true
+    existingClaim: prometheus-nfs-pvc
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 4Gi
+    requests:
+      cpu: 20m
+      memory: 512Mi
+  retention: "60d"
+  service:
+    loadBalancerIP: "10.11.1.52"
+    servicePort: 80
+    type: LoadBalancer
+  strategy:
+    type: Recreate
+
+alertmanager:
+  enabled: true
+  extraFlags:
+    - web.enable-lifecycle
+  replicaCount: 1
+  persistence:
+    enabled: false
+  priorityClassName: "system-cluster-critical"
+  resources:
+    limits:
+      cpu: 200m
+      memory: 256Mi
+    requests:
+      cpu: 10m
+      memory: 32Mi
+  service:
+    loadBalancerIP: "10.11.1.53"
+    port: 80
+    type: LoadBalancer
+  config:
+    enabled: true
+    receivers:
+      - name: slack_homelab
+        slack_configs:
+          - channel: homelab
+            title_link: "http://alertmanager.hl.test"
+            # See https://lisenet.slack.com/apps/A0F7XDUAZ-incoming-webhooks
+            # API URL is provided by Terraform.
+            api_url: ""
+            send_resolved: true
+            color: |-
+              {{- if eq .Status "firing" -}}ff0000
+              {{- else if eq .Status "resolved" -}}008000
+              {{- else -}}808080
+              {{- end -}}
+            title: |-
+              [{{ .Status | toUpper }}] {{ range .Alerts }}{{ .Annotations.description }}
+              {{ end }}
+            text: |-
+              {{ range .Alerts }}*Description:* {{ .Annotations.description }}
+              *Summary:* {{ .Annotations.summary }}
+              *Context:* {{ .Labels.context }}
+              *Cluster:* {{ .Labels.cluster }}
+              *Severity:* {{ .Labels.severity }}
+              {{ end }}
+    route:
+      group_by: ['alertname', 'job']
+      group_wait: 30s
+      group_interval: 1h
+      repeat_interval: 30s
+      receiver: slack_homelab
+      routes:
+        - receiver: slack_homelab
+          match:
+            severity: warning
+
+configmapReload:
+  prometheus:
+    enabled: true
+    resources:
+      limits:
+        cpu: 200m
+        memory: 128Mi
+      requests:
+        cpu: 10m
+        memory: 16Mi
+
+kube-state-metrics:
+  enabled: true
+  priorityClassName: "system-cluster-critical"
+  resources:
+    limits:
+      cpu: 200m
+      memory: 256Mi
+    requests:
+      cpu: 10m
+      memory: 32Mi
+
+prometheus-node-exporter:
+  enabled: false
+
+prometheus-pushgateway:
+  enabled: false
+
+serverFiles:
+  prometheus.yml:
+    rule_files:
+      - /etc/config/alerting_rules.yml
+  alerting_rules.yml:
+    groups:
+    - name: node.alerts
+      rules:
+      - alert: KubernetesHostHighCPUUsage
+        expr: 100 - (avg by (instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 90
+        for: 15m
+        labels:
+          severity: warning
+          context: node
+          cluster: kubernetes-homelab
+        annotations:
+          summary: "High load on node"
+          description: "Node {{ $labels.instance }} has more than 90% CPU load"
+      - alert: KubernetesNodeDiskUsagePercentage
+        expr: (100 - 100 * sum(node_filesystem_avail_bytes{device!~"tmpfs|by-uuid",fstype=~"xfs|ext"} / node_filesystem_size_bytes{device!~"tmpfs|by-uuid",fstype=~"xfs|ext"}) BY (instance,device)) > 95
+        for: 15m
+        labels:
+          severity: warning
+          context: node
+          cluster: kubernetes-homelab
+        annotations:
+          description: "Node disk usage above 95%"
+          summary: "Disk usage on target {{ $labels.instance }} device {{ $labels.device }} at 95%"
+      - alert: KubernetesNodeContainerOOMKilled
+        expr: sum by (instance) (changes(node_vmstat_oom_kill[1h])) > 3
+        labels:
+          severity: warning
+          context: node
+          cluster: kubernetes-homelab
+        annotations:
+          description: "More than 3 OOM killed pods on a node within 1h"
+          summary: "More than 3 OOM killed pods on node {{ $labels.instance }} within 1h"
+      - alert: KubernetesNodeHighLoad15
+        expr: node_load15 > 20
+        for: 15m
+        labels:
+          severity: warning
+          context: node
+          cluster: kubernetes-homelab
+        annotations:
+          description: "Load average over 20 in the last 15 minutes"
+          summary: "The node {{ $labels.instance }} load average is over 20 in the last 15 minutes"
+      - alert: KubernetesNodeDiskPressure
+        expr: kube_node_status_condition{app_kubernetes_io_name="kube-state-metrics",condition="DiskPressure",status="true"} == 1
+        for: 10m
+        labels:
+          severity: warning
+          context: node
+          cluster: kubernetes-homelab
+        annotations:
+          description: "Insufficient disk space"
+          summary: "Node {{ $labels.node }} under pressure due to insufficient available disk space"
+      - alert: KubernetesNodeMemoryPressure
+        expr: kube_node_status_condition{app_kubernetes_io_name="kube-state-metrics",condition="MemoryPressure",status="true"} == 1
+        for: 10m
+        labels:
+          severity: warning
+          context: node
+          cluster: kubernetes-homelab
+        annotations:
+          description: "Insufficient memory"
+          summary: "Node {{ $labels.node }} under pressure due to insufficient available memory"
+      - alert: KubernetesNodePIDPressure
+        expr: kube_node_status_condition{app_kubernetes_io_name="kube-state-metrics",condition="PIDPressure",status="true"} == 1
+        for: 10m
+        labels:
+          severity: warning
+          context: node
+          cluster: kubernetes-homelab
+        annotations:
+          description: "Too many processes on the node"
+          summary: "Node {{ $labels.node }} under pressure due to too many processes"
+      - alert: KubernetesNodeUnschedulable
+        expr: sum by(node) (kube_node_spec_unschedulable{app_kubernetes_io_name="kube-state-metrics"} == 1)
+        for: 15m
+        labels:
+          severity: warning
+          context: node
+          cluster: kubernetes-homelab
+        annotations:
+          description: "Node unschedulable"
+          summary: "Node {{ $labels.node }} is unschedulable for more than 15 min"
+    - name: pod.alerts
+      rules:
+      - alert: KubernetesPodWaiting
+        expr: (sum(kube_pod_container_status_waiting_reason{app_kubernetes_io_name="kube-state-metrics"}) by (container,namespace,reason)) > 0
+        for: 15m
+        labels:
+          severity: warning
+          context: pod
+          cluster: kubernetes-homelab
+        annotations:
+          description: "Pod waiting to start"
+          summary: "Pod {{ $labels.container }} in {{ $labels.namespace }} namespace waiting to start for more than 15 min"
+      - alert: KubernetesPodPhasePending
+        expr: sum by(namespace) (kube_pod_status_phase{app_kubernetes_io_name="kube-state-metrics",phase="Pending",namespace!="trivy-system"} > 0)
+        for: 15m
+        labels:
+          severity: warning
+          context: pod
+          cluster: kubernetes-homelab
+        annotations:
+          description: "Pod in pending phase"
+          summary: "At least one pod in {{ $labels.namespace }} namespace is pending for more than 15 min"
+      - alert: KubernetesPodUnscheduleable
+        expr: sum by(namespace) (kube_pod_status_unschedulable > 0)
+        for: 15m
+        labels:
+          severity: warning
+          context: pod
+          cluster: kubernetes-homelab
+        annotations:
+          description: "Pod in unschedulable state"
+          summary: "At least one pod in {{ $labels.namespace }} namespace is unschedulable for more than 15 min"
+
+scrapeConfigs:
+  # Scrape config for master
+  kubernetes-api-servers:
+    enabled: true
+  kubernetes-service-endpoints-slow:
+    enabled: false
+  prometheus-pushgateway:
+    enabled: false
+  kubernetes-services:
+    enabled: false
+  kubernetes-pods-slow:
+    enabled: false
+  kubernetes-pods:
+    enabled: true
+  # Scrape config for nodes (kubelet)
+  kubernetes-nodes:
+    enabled: true
+  # Scrape config for cadvisor
+  kubernetes-nodes-cadvisor:
+    enabled: true
+  # Scrape config for service endpoints. This will
+  # scrape node-exporter and kube-state-metrics services.
+  # You need this for the following Grafana dashboards:
+  # - Kubernetes Cluster Summary
+  # - Node Exporter Full
+  kubernetes-service-endpoints:
+    enabled: true
+  # Scrape config for Prometheus
+  prometheus:
+    enabled: true
+
+  etcd:
+    scrape_interval: 60s
+    static_configs:
+      - targets: ['10.11.1.31:2381']
+
+  # Bind exporter config below
+  bind_exporter:
+    scrape_interval: 60s
+    static_configs:
+      - targets: ['10.11.1.2:9153']
+
+  # PiHole exporter config below
+  pihole_exporter:
+    scrape_interval: 60s
+    static_configs:
+      - targets: ['10.11.1.3:9617']
+
+  # MikroTik exporter config below
+  mikrotik_exporter:
+    scrape_interval: 60s
+    static_configs:
+      - targets:
+        - 10.11.1.1 # Mikrotik router IP
+    metrics_path: /metrics
+    params:
+      module: [my_router]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: mikrotik-exporter.monitoring.svc:9436
+
+  # Node exporter config below
+  dns1:
+    scrape_interval: 60s
+    static_configs:
+      - targets: ['10.11.1.2:9100']
+  dns2:
+    scrape_interval: 60s
+    static_configs:
+      - targets: ['10.11.1.3:9100']
+  storage1:
+    scrape_interval: 60s
+    static_configs:
+      - targets: ['10.11.1.5:9100']
+  kvm1:
+    scrape_interval: 60s
+    static_configs:
+      - targets: ['10.11.1.21:9100']
+  k8s-control:
+    scrape_interval: 60s
+    static_configs:
+      - targets: ['10.11.1.31:9100']
+  k8s-worker:
+    scrape_interval: 60s
+    static_configs:
+      - targets: ['10.11.1.32:9100']
+  vps:
+    scrape_interval: 60s
+    static_configs:
+      - targets: ['vps.hl.test:9100']
+  trivy_operator:
+    scrape_interval: 60s
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['trivy-operator.trivy-system.svc:80']
+  kubecost:
+    honor_labels: true
+    scrape_interval: 60s
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['kubecost-aggregator.kubecost.svc:9004']
+...

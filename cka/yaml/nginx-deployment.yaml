@@ -17,6 +17,6 @@ spec:
         app: nginx-deployment
     spec:
       containers:
-      - image: nginx:1.22
+      - image: nginx:1.30
         name: nginx
 ...

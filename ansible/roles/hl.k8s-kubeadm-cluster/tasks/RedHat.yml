@@ -1,0 +1,80 @@
+---
+- name: RedHat | Check System Memory Requirements
+  ansible.builtin.fail:
+    msg: "The server does not have enough memory, 1536MB required"
+  when: ansible_facts["memtotal_mb"] < 1536
+
+- name: RedHat | Check System CPU Requirements
+  ansible.builtin.fail:
+    msg: "The server does not have enough CPU, 2 vcpus required"
+  when: ansible_facts["processor_vcpus"] < 1.5
+
+- name: RedHat | Configure Sysctl Values to Let iptables see Bridged Traffic
+  ansible.posix.sysctl:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+    state: present
+  loop: "{{ sysctl_config }}"
+
+- name: RedHat | Configure Control Plane
+  when: "'k8s_control' in group_names"
+  block:
+    - name: RedHat | Initialise the Kubernetes Cluster Using Kubeadm {{ k8s_version }}
+      become: true
+      ansible.builtin.command: kubeadm init --kubernetes-version "{{ k8s_version }}" --pod-network-cidr "{{ k8s_pod_network }}" 
+      args:
+        creates: "{{ k8s_admin_config }}"
+
+    - name: RedHat | Setup Kubeconfig for User {{ k8s_user }}
+      ansible.builtin.file:
+        path: "{{ k8s_user_home }}/.kube"
+        state: directory
+        owner: "{{ k8s_user }}"
+        group: "{{ k8s_user }}"
+        mode: "0750"
+
+    - name: RedHat | Copy {{ k8s_admin_config }}
+      become: true
+      ansible.builtin.copy:
+        src: "{{ k8s_admin_config }}"
+        dest: "{{ k8s_user_home }}/.kube/config"
+        owner: "{{ k8s_user }}"
+        group: "{{ k8s_user }}"
+        mode: "0640"
+        remote_src: true
+
+    - name: RedHat | Generate Node Join Command
+      ansible.builtin.command: kubeadm token create --print-join-command
+      register: join_node_command
+      changed_when: join_node_command.rc != 0
+
+    - name: RedHat | Copy Node Join Command to Local File
+      become: false
+      ansible.builtin.copy:
+        content: "{{ join_node_command.stdout_lines[0] }}"
+        dest: "../{{ k8s_token_file_node }}"
+        mode: "0755"
+      delegate_to: localhost
+
+    - name: RedHat | Check Kube Config on Control Plane
+      ansible.builtin.debug:
+        msg: "Run as {{ k8s_user }} user: kubectl get nodes"
+
+
+- name: RedHat | Configure Worker Node
+  when: "'k8s_worker' in group_names"
+  block:
+    - name: RedHat | Copy Token File to Server Location {{ k8s_token_file_node }}
+      ansible.builtin.copy:
+        src: "../{{ k8s_token_file_node }}"
+        dest: "{{ k8s_user_home }}/{{ k8s_token_file_node }}.sh"
+        owner: "{{ k8s_user }}"
+        group: "{{ k8s_user }}"
+        mode: "0750"
+
+    - name: RedHat | Join the Worker Node to the Cluster Unless File Exists {{ k8s_kubelet_config }}
+      become: true
+      ansible.builtin.command: sh "{{ k8s_user_home }}/{{ k8s_token_file_node }}.sh"
+      args:
+        creates: "{{ k8s_kubelet_config }}"
+...

@@ -1,0 +1,18 @@
+---
+k8s_version: ""
+k8s_pod_network: "192.168.0.0/16"
+k8s_admin_config: "/etc/kubernetes/admin.conf"
+
+sysctl_config:
+  - name: net.bridge.bridge-nf-call-iptables
+    value: 1
+  - name: net.bridge.bridge-nf-call-ip6tables
+    value: 1
+
+## This has to match with {{ ansible_user }}
+k8s_user: "ansible"
+k8s_user_home: "/home/{{ k8s_user }}"
+
+k8s_token_file_node: "join-node-command"
+k8s_kubelet_config: "/etc/kubernetes/kubelet.conf"
+...

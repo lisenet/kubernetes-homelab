@@ -1,0 +1,6 @@
+---
+- name: Restart service
+  ansible.builtin.service:
+    name: "{{ pihole_exporter_systemd_service }}"
+    state: restarted
+...

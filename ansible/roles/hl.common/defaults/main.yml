@@ -1,0 +1,23 @@
+---
+packages:
+  - bind-utils
+  - curl
+  - dnf-automatic
+  - epel-release
+  - ethtool
+  - glibc-langpack-en
+  - htop
+  - iotop-c
+  - lsof
+  - policycoreutils-devel
+  - policycoreutils-python-utils
+  - psmisc
+  - rsync
+  - screen
+  - setroubleshoot-server
+  - tar
+  - vim
+  - wget
+  - wol
+  - yum-utils
+...

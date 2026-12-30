@@ -1,0 +1,81 @@
+---
+# helm pull falcosecurity/falco --version 9.2.1 --untar --untardir falco
+
+image:
+  pullPolicy: IfNotPresent
+
+tty: true
+
+falcosidekick:
+  enabled: true
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 100m
+      memory: 128Mi
+  config:
+    customfields: "from:falcosidekick"
+    loki:
+      hostport: "http://loki.logging.svc:3100"
+      endpoint: "/loki/api/v1/push"
+      grafanaDashboard:
+        enabled: false
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 100Mi
+  limits:
+    cpu: 150m
+    memory: 256Mi
+
+falco:
+  json_output:
+    enabled: true
+  stdout_output:
+    enabled: false
+  syslog_output:
+    enabled: false
+  rules:
+    - disable:
+        rule: "Contact K8S API Server From Container"
+  webserver:
+    enabled: true
+    listen_port: 8765
+    prometheus_metrics_enabled: true
+  base_syscalls:
+    repair: true
+  outputs_queue:
+    capacity: 4096
+
+metrics:
+  enabled: true
+  interval: 1h
+  service:
+    annotations:
+      prometheus.io/scrape: "true"
+      prometheus.io/port: "8765"
+      prometheus.io/path: "/metrics"
+
+collectors:
+  containerEngine:
+    enabled: true
+    engines:
+      docker:
+        enabled: false
+      podman:
+        enabled: false
+      lxc:
+        enabled: false
+      libvirt_lxc:
+        enabled: false
+      bpm:
+        enabled: false
+      cri:
+        enabled: true
+      containerd:
+        enabled: true
+...

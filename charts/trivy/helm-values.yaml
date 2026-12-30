@@ -1,0 +1,36 @@
+---
+# helm pull trivy/trivy-operator --version 0.32.0 --untar --untardir trivy-operator
+
+image:
+  pullPolicy: IfNotPresent
+
+nodeCollector:
+  tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+
+operator:
+  scanJobsConcurrentLimit: 1
+
+service:
+  headless: false
+  metricsPort: 80
+
+trivy:
+  image:
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 10m
+      memory: 100Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+trivyOperator:
+  scanJobTolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+...

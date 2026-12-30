@@ -8,8 +8,11 @@ metadata:
   namespace: cka
 spec:
   containers:
-  - image: lisenet/httpd-pii-demo:0.2
+  - image: lisenet/httpd-pii-demo:1.0.0
     name: httpd-netpol-blue
+    env:
+    - name: BG_COLOUR
+      value: blue
 ---
 apiVersion: v1
 kind: Pod
@@ -20,8 +23,11 @@ metadata:
   namespace: cka
 spec:
   containers:
-  - image: lisenet/httpd-pii-demo:0.3
+  - image: lisenet/httpd-pii-demo:1.0.0
     name: httpd-netpol-green
+    env:
+    - name: BG_COLOUR
+      value: green
 ---
 apiVersion: v1
 kind: Pod
@@ -35,6 +41,6 @@ spec:
   - args:
     - "sleep"
     - "1800"
-    image: curlimages/curl:7.87.0
+    image: curlimages/curl:8.24.0
     name: curl-netpol
 ...

@@ -1,8 +1,0 @@
----
-- name: Configure static route for VPN
-  hosts: k8s
-  become: yes
-  gather_facts: yes
-  roles:
-    - hl.staticroute
-...

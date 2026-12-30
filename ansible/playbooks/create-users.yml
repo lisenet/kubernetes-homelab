@@ -1,8 +1,8 @@
 ---
-- name: Create users and groups
-  hosts: k8s
+- name: Create Users and Groups
+  hosts: all
   remote_user: root
-  gather_facts: yes
+  gather_facts: true
   roles:
     - hl.users
 ...

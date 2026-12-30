@@ -1,0 +1,23 @@
+---
+# helm pull jaegertracing/jaeger --version 4.4.3 --untar --untardir jaeger
+
+jaeger:
+  enabled: true
+  replicas: 1
+  image:
+    pullPolicy: IfNotPresent
+  extraEnv:
+    - name: MEMORY_MAX_TRACES
+      value: "50000"
+  resources:
+    limits:
+      cpu: 1
+      memory: 1Gi
+    requests:
+      cpu: 10m
+      memory: 64Mi
+  service:
+    type: LoadBalancer
+    annotations:
+      metallb.universe.tf/loadBalancerIPs: 10.11.1.55
+...

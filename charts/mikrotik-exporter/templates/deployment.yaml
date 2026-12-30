@@ -1,0 +1,68 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mikrotik-exporter.name" . }}
+  namespace: {{ .Values.namespace }}
+  labels:
+{{ include "mikrotik-exporter.labels" . | indent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+{{ include "mikrotik-exporter.labels" . | indent 6 }}
+  template:
+    metadata:
+      labels:
+{{ include "mikrotik-exporter.labels" . | indent 8 }}
+    spec:
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: mikrotik-exporter
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+
+          env:
+            - name: DEVICE
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "mikrotik-exporter.name" . }}
+                  key: device1
+
+            - name: ADDRESS
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "mikrotik-exporter.name" . }}
+                  key: address1
+
+            - name: USER
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "mikrotik-exporter.name" . }}
+                  key: user1
+
+            - name: PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "mikrotik-exporter.name" . }}
+                  key: password
+
+            - name: LOG_LEVEL
+              value: {{ .Values.logLevel | quote }}
+
+          ports:
+            - containerPort: {{ .Values.service.targetPort }}
+
+          resources:
+{{ toYaml .Values.resources | indent 12 }}
+
+          volumeMounts:
+            - name: mikrotik-exporter-volume
+              mountPath: /etc/mikrotik-exporter
+
+      restartPolicy: Always
+
+      volumes:
+        - name: mikrotik-exporter-volume
+          emptyDir: {}
+

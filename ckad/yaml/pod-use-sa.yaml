@@ -44,6 +44,7 @@ spec:
   serviceAccount: pod-sa
   serviceAccountName: pod-sa
   containers:
-  - image: nginx:1.21
+  - image: nginx:1.30
     imagePullPolicy: IfNotPresent
     name: pod-use-sa
+...
