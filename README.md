@@ -40,7 +40,7 @@ A repository to keep resources and configuration files used with my Kubernetes h
 
 # Homelab Network Diagram
 
-![Homelab Network Diagram](./images/kubernetes-homelab-diagram.png)
+![Homelab Network Diagram](./images/kubernetes-homelab-diagram-single-node.png)
 
 # Network Configuration
 
