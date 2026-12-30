@@ -27,7 +27,6 @@ A repository to keep resources and configuration files used with my Kubernetes h
     * [Packer: Deploy VMs](#packer-deploy-vms)
     * [Ansible: Configure Homelab Servers](#ansible-configure-homelab-servers)
     * [Terraform: Deploy Kubernetes Resources](#terraform-deploy-kubernetes-resources)
-6. [Stargazers Over Time](#stargazers-over-time)
 
 # Content of the Repository
 
@@ -143,8 +142,3 @@ Use this to set up a Kubernetes cluster with Ansible.
 See [`terraform/README.md`](./terraform/README.md).
 
 Use this to deploy Kubernetes resources with Terraform.
-
-## Stargazers Over Time
-
-[![Stargazers over time](https://starchart.cc/lisenet/kubernetes-homelab.svg)](https://starchart.cc/lisenet/kubernetes-homelab)
-
