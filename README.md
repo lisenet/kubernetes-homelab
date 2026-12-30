@@ -15,15 +15,15 @@ A repository to keep resources and configuration files used with my Kubernetes h
 # Quick Links
 
 1. [Content of the Repository](#content-of-the-repository)
-2. [Network Configuration](#network-configuration)
-3. [Homelab Infrastructure](#homelab-infrastructure)
+2. [Homelab Infrastructure](#homelab-infrastructure)
+    * [Network Configuration](#network-configuration)
     * [Hardware](#hardware)
     * [Guest Provisioning](#guest-provisioning)
     * [Shared NFS Storage](#shared-nfs-storage)
     * [Backup](#backup)
     * [Kubernetes Cluster Configuration](#kubernetes-cluster-configuration)
     * [Homelab Network Diagram](#homelab-network-diagram)
-4. [Deployment](#deployment)
+3. [Deployment](#deployment)
     * [Packer: Deploy VMs](#packer-deploy-vms)
     * [Ansible: Configure Homelab Servers](#ansible-configure-homelab-servers)
     * [Terraform: Deploy Kubernetes Resources](#terraform-deploy-kubernetes-resources)
@@ -37,7 +37,17 @@ A repository to keep resources and configuration files used with my Kubernetes h
 * [`packer`](./packer/README.md) - Packer docs.
 * [`terraform`](./terraform/README.md) - configuration files to manage Kubernetes resources with Terraform.
 
-# Network Configuration
+# Homelab Infrastructure
+
+This repository was originally used for a highly available Kubernetes homelab running across three KVM hypervisors. That design made sense when I maintained on-premises Kubernetes servers and needed a place to test HA behaviour, control-plane failure scenarios and cluster upgrades.
+
+My requirements have since changed. I now run Kubernetes primarily as managed Cloud services (e.g. AWS EKS) that provide high availability. The homelab remains useful, but mainly as a lightweight test environment for Kubernetes components and platform tooling such as Istio, Prometheus, Grafana, Loki and various other services.
+
+Maintaining a highly available homelab for that purpose is no longer viable as the operational overhead outweighs the benefit. The current code therefore targets a single-node Kubernetes deployment, which is sufficient for testing software versions and upgrade paths.
+
+The repository name remains `kubernetes-homelab`, but the implementation is now intentionally single-node. The former HA version is retained under the `ha-homelab-final` Git tag.
+
+## Network Configuration
 
 Network is configured as follows:
 
@@ -62,16 +72,6 @@ Hostnames and their IP addresses:
 | kvm1.hl.test      | 10.11.1.21   | KVM hypervisor                                | Rocky 9     |
 | srv31.hl.test     | 10.11.1.31   | Kubernetes control plane (VM)                 | Rocky 9     |
 | srv32.hl.test     | 10.11.1.32   | Kubernetes worker node (VM)                   | Rocky 9     |
-
-# Homelab Infrastructure
-
-This repository was originally used for a highly available Kubernetes homelab running across three KVM hypervisors. That design made sense when I maintained on-premises Kubernetes servers and needed a place to test HA behaviour, control-plane failure scenarios and cluster upgrades.
-
-My requirements have since changed. I now run Kubernetes primarily as managed Cloud services (e.g. AWS EKS) that provide high availability. The homelab remains useful, but mainly as a lightweight test environment for Kubernetes components and platform tooling such as Istio, Prometheus, Grafana, Loki and various other services.
-
-Maintaining a highly available homelab for that purpose is no longer viable as the operational overhead outweighs the benefit. The current code therefore targets a single-node Kubernetes deployment, which is sufficient for testing software versions and upgrade paths.
-
-The repository name remains `kubernetes-homelab`, but the implementation is now intentionally single-node. The former HA version is retained under the `ha-homelab-final` Git tag.
 
 ## Hardware
 
