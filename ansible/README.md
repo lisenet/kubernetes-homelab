@@ -40,6 +40,12 @@ do
 done
 ```
 
+Make the hook executable:
+
+```bash
+chmod 0755 .git/hooks/pre-commit
+```
+
 ## Passwordless SSH Authentication
 
 User password for PXE boot Kickstart file is set to `packer`.
