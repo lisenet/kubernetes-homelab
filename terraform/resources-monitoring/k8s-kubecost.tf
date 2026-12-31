@@ -50,7 +50,7 @@ resource "helm_release" "kubecost" {
   chart      = "kubecost"
   repository = "https://kubecost.github.io/kubecost"
   namespace  = kubernetes_namespace_v1.kubecost.metadata[0].name
-  version    = "3.2.4"
+  version    = "3.3.2"
 
   values = [
     file("../../charts/kubecost/helm-values.yaml")
