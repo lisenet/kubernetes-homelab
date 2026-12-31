@@ -2,7 +2,7 @@ resource "helm_release" "calico_crds" {
   name       = "calico-crds"
   chart      = "crd.projectcalico.org.v1"
   repository = "https://docs.tigera.io/calico/charts"
-  version    = "v3.32.4"
+  version    = "v3.33.1"
 }
 
 resource "helm_release" "calico" {
