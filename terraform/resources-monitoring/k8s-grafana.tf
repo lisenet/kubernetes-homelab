@@ -56,7 +56,7 @@ resource "helm_release" "grafana" {
   chart      = "grafana"
   repository = "https://grafana-community.github.io/helm-charts"
   namespace  = kubernetes_namespace_v1.monitoring.metadata[0].name
-  version    = "15.5.4"
+  version    = "15.9.0"
 
   values = [
     file("../../charts/grafana/helm-values.yaml")
