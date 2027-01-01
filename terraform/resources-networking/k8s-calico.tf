@@ -11,7 +11,7 @@ resource "helm_release" "calico" {
   repository       = "https://docs.tigera.io/calico/charts"
   namespace        = "tigera-operator"
   create_namespace = true
-  version          = "v3.32.4"
+  version          = "v3.33.1"
 
   values = [
     file("../../charts/calico/helm-values.yaml")
