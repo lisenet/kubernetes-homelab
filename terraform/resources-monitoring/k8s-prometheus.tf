@@ -50,7 +50,7 @@ resource "helm_release" "prometheus" {
   chart      = "prometheus"
   repository = "https://prometheus-community.github.io/helm-charts"
   namespace  = kubernetes_namespace_v1.monitoring.metadata[0].name
-  version    = "31.3.4"
+  version    = "31.4.0"
 
   values = [
     file("../../charts/prometheus/helm-values.yaml")
