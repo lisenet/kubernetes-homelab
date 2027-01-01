@@ -50,7 +50,7 @@ resource "helm_release" "loki" {
   chart      = "loki"
   repository = "https://grafana-community.github.io/helm-charts"
   namespace  = kubernetes_namespace_v1.logging.metadata[0].name
-  version    = "22.6.1"
+  version    = "22.8.4"
 
   values = [
     file("../../charts/loki/helm-values.yaml")
